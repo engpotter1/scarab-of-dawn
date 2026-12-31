@@ -21,7 +21,7 @@
   #pips{display:flex;gap:12px}
   .pip{width:11px;height:11px;border:1px solid #8a7440;transform:rotate(45deg);transition:all .45s}
   .pip.on{background:#f4cf83;border-color:#f4cf83;box-shadow:0 0 14px #f4cf83}
-  #hint{position:fixed;left:0;right:0;bottom:44px;text-align:center;font-size:15px;letter-spacing:.16em;
+  #hint{position:fixed;left:0;right:0;bottom:76px;text-align:center;font-size:15px;letter-spacing:.16em;
     color:#d8c091;opacity:0;transition:opacity .6s;text-transform:uppercase}
   #hint.aligned{color:#ffe6ad;text-shadow:0 0 18px rgba(255,214,140,.75)}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
@@ -43,16 +43,17 @@
   #finale h2, #finale .line, #finale .meta{position:relative}
   #finale .line{width:0;height:1px;background:#e8c07a;margin:22px 0;transition:width 1.6s .4s}
   #finale .meta{font-size:12px;letter-spacing:.42em;color:#bda169;text-transform:uppercase;text-align:center;line-height:2.4}
-  @media (max-width:560px){
-    #lightwrap{bottom:92px;gap:10px}
-    #lightbar{width:52vw;height:4px}
-    #lightwrap .lbl{font-size:9px;letter-spacing:.28em}
-  }
   #lightwrap{position:fixed;left:50%;bottom:5.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
     opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:5}
   #lightwrap .lbl{font-size:10px;letter-spacing:.34em;color:#c8a86a;text-transform:uppercase}
   #lightbar{width:min(46vw,300px);height:3px;background:rgba(200,168,106,.22);overflow:hidden}
   #lightfill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd9a0,#ffab4d);transition:width .25s}
+  @media (max-width:560px){
+    #lightwrap{bottom:44px;gap:10px}
+    #lightbar{width:52vw;height:4px}
+    #lightwrap .lbl{font-size:9px;letter-spacing:.28em}
+    #hint{bottom:78px;font-size:13px}
+  }
   #over{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;gap:18px;
     background:rgba(4,3,2,.92);z-index:9;text-align:center;padding:0 8vw}
   #over h2{margin:0;font-size:clamp(20px,4.2vw,34px);letter-spacing:.2em;font-weight:400;color:#f3d79a}
