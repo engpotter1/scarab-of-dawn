@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#141210;overflow:hidden}canvas{display:block}</style></head>
+<body><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const file = q.get('m') || './assets/scarab_raw.glb';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(760, 760);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x141210);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+scene.add(new THREE.HemisphereLight(0x9fb6d8, 0x2a1d12, 1.1));
+const k = new THREE.DirectionalLight(0xffe4bd, 2.4); k.position.set(2.4, 3.2, 2.6); scene.add(k);
+const f = new THREE.DirectionalLight(0x6f8bd0, 0.9); f.position.set(-2.6, 1.2, -1.8); scene.add(f);
+const r = new THREE.DirectionalLight(0xffb45c, 0.8); r.position.set(-1.2, -1.6, 1.4); scene.add(r);
+const grid = new THREE.GridHelper(4, 8, 0x3a3128, 0x2a241d); grid.position.y = -0.6; scene.add(grid);
+let obj = null;
+const loader = new GLTFLoader();
+loader.load(file, (g) => {
+  obj = g.scene;
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const max = Math.max(size.x, size.y, size.z);
+  obj.scale.multiplyScalar(1.6 / max);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  const c = b2.getCenter(new THREE.Vector3());
+  obj.position.sub(c);
+  const wrap = new THREE.Group(); wrap.add(obj); scene.add(wrap);
+  let tris = 0, mats = new Set();
+  obj.traverse(o => { if (o.isMesh) { tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; mats.add(o.material.type + ':' + (o.material.map ? 'map' : 'nomap')); } });
+  window.__info = { tris: Math.round(tris), mats: [...mats], dims: [size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2)] };
+  window.__ready = true;
+}, undefined, (e) => { window.__err = String(e); });
+window.__view = (yaw, pitch, dist) => {
+  cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+  cam.lookAt(0, 0, 0);
+  renderer.render(scene, cam);
+};
+</script></body></html>
