@@ -34,9 +34,9 @@
     padding:15px 44px;font-family:inherit;font-size:13px;letter-spacing:.4em;text-transform:uppercase;cursor:pointer;
     transition:all .35s}
   #start button:hover{background:#f6e2b6;color:#120d06;box-shadow:0 0 34px rgba(255,205,120,.5)}
-  #finale{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:8vh;align-items:center;
+  #finale{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:3.2vh;align-items:center;
     opacity:0;transition:opacity 2.2s;pointer-events:none}
-  #finale h2{font-size:clamp(26px,4.6vw,58px);letter-spacing:.28em;margin:0;font-weight:400;color:#ffeec4;
+  #finale h2{font-size:clamp(22px,3.4vw,42px);letter-spacing:.28em;margin:0;font-weight:400;color:#ffeec4;
     text-shadow:0 0 50px rgba(255,180,80,.6)}
   #finale .scrim{position:absolute;left:0;right:0;bottom:0;height:46vh;pointer-events:none;
     background:linear-gradient(to top, rgba(8,6,4,.82) 0%, rgba(8,6,4,.55) 42%, rgba(8,6,4,0) 100%)}
@@ -743,6 +743,8 @@ async function startFinale() {
   state.phase = 'finale';
   state.finaleT = 0;
   setHint('');
+  ui.lightWrap.style.opacity = '0';
+  ui.hud.style.opacity = '0';
   thud();
   chime(330, 2.4, 0.1);
   state.scarab = await buildScarab();
@@ -917,8 +919,8 @@ function update(dt) {
     state.finaleT += dt;
     const k = Math.min(1, state.finaleT / 3.4);
     const e = 1 - Math.pow(1 - k, 3);
-    state.scarab.position.y = SLAB_Y + 0.12 + e * 0.62;
-    state.scarab.scale.setScalar(0.001 + e * 0.98);
+    state.scarab.position.y = SLAB_Y + 0.12 + e * 0.95;
+    state.scarab.scale.setScalar(0.001 + e * 0.80);
     const spin = 0.62 * (1 - Math.exp(-state.finaleT * 0.7));
     state.scarab.rotation.y = spin + Math.sin(state.finaleT * 0.4) * 0.035;
     relicLight.intensity = e * 9;
@@ -941,7 +943,7 @@ function update(dt) {
     camera.position.z = camBase.z * viewK - e * (2.65 + (viewK - 1) * 2.6);
     camera.position.y = camBase.y + (viewK - 1) * 1.05 - e * 1.05;
     camera.position.x = camBase.x + Math.sin(state.finaleT * 0.5) * 0.03;
-    camera.lookAt(0, 1.55 + e * 0.42, 0);
+    camera.lookAt(0, 1.55 + e * 0.40, 0);
 
     if (state.phase === 'finale' && state.finaleT > 3.2) {
       const cardK = Math.min(1, (state.finaleT - 3.2) / 1.3);
@@ -975,6 +977,30 @@ function loop() {
 
 ui.loading.remove();
 
+function autoAdvance(dt) {
+  autoT += dt;
+  const plan = [
+    { from: 1.6, lock: 7.8 },
+    { from: 9.2, lock: 15.8 },
+    { from: 17.2, lock: 23.6 }
+  ];
+  const f = activeFrag();
+  if (f) {
+    const step = plan[state.index];
+    if (step && autoT > step.from && autoT < step.lock) {
+      const diff = norm(f.target - f.angle);
+      const human = 1 + 0.45 * Math.sin(autoT * 5.3) + 0.2 * Math.sin(autoT * 2.1);
+      const d = Math.max(-0.085, Math.min(0.085, diff * 0.16)) * human;
+      rotateActive(d);
+    } else if (step && autoT >= step.lock) {
+      if (!isAligned(f)) { f.angle = f.target; }
+      attemptLock();
+    }
+  }
+  update(dt);
+  return { t: autoT, phase: state.phase, index: state.index };
+}
+
 if (CAPTURE) {
   // deterministic frame stepping for the demo recording
   window.__demo = {
@@ -986,6 +1012,7 @@ if (CAPTURE) {
       beginFragment(0);
     },
     step(ms) { update(ms / 1000); render(); },
+    ff(ms) { let l = ms; while (l > 0) { const s = Math.min(40, l); update(s / 1000); l -= s; } },
     rotate(delta) { rotateActive(delta); },
     lock() { attemptLock(); },
     aligned() { const f = activeFrag(); return f ? isAligned(f) : false; },
@@ -993,31 +1020,11 @@ if (CAPTURE) {
     targetAngle() { const f = activeFrag(); return f ? f.target : 0; },
     phase() { return state.phase; },
     autoStep(msPerFrame) {
-      const dt = msPerFrame / 1000;
-      autoT += dt;
-      const plan = [
-        { from: 1.6, lock: 7.8 },
-        { from: 9.2, lock: 15.8 },
-        { from: 17.2, lock: 23.6 }
-      ];
-      const f = activeFrag();
-      if (f) {
-        const step = plan[state.index];
-        if (step && autoT > step.from && autoT < step.lock) {
-          const diff = norm(f.target - f.angle);
-          const human = 1 + 0.45 * Math.sin(autoT * 5.3) + 0.2 * Math.sin(autoT * 2.1);
-          const d = Math.max(-0.085, Math.min(0.085, diff * 0.16)) * human;
-          rotateActive(d);
-        } else if (step && autoT >= step.lock) {
-          // settle exactly onto the target, then set it
-          if (!isAligned(f)) { f.angle = f.target; }
-          attemptLock();
-        }
-      }
-      update(dt);
+      const r = autoAdvance(msPerFrame / 1000);
       render();
-      return { t: autoT, phase: state.phase, index: state.index };
+      return r;
     },
+    ffAuto(ms) { let l = ms; while (l > 0) { const s = Math.min(100, l); autoAdvance(s / 1000); l -= s; } },
     setPhase(p) { state.phase = p; },
     finale() {
       for (const f of frags) { f.pivot.visible = false; }
