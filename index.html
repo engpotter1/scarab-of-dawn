@@ -43,6 +43,11 @@
   #finale h2, #finale .line, #finale .meta{position:relative}
   #finale .line{width:0;height:1px;background:#e8c07a;margin:22px 0;transition:width 1.6s .4s}
   #finale .meta{font-size:12px;letter-spacing:.42em;color:#bda169;text-transform:uppercase;text-align:center;line-height:2.4}
+  @media (max-width:560px){
+    #lightwrap{bottom:92px;gap:10px}
+    #lightbar{width:52vw;height:4px}
+    #lightwrap .lbl{font-size:9px;letter-spacing:.28em}
+  }
   #lightwrap{position:fixed;left:50%;bottom:5.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
     opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:5}
   #lightwrap .lbl{font-size:10px;letter-spacing:.34em;color:#c8a86a;text-transform:uppercase}
