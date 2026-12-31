@@ -435,9 +435,9 @@ function emblemMaterial(start, len, half) {
 const EMBLEM_R = EMBLEM_W / 2;
 const EMBLEM_SY = 267 / 320;
 const emblemGeo = new THREE.PlaneGeometry(EMBLEM_W, EMBLEM_H);
-function emblemSectorMat() {
+function emblemSectorMat(dw) {
   return new THREE.MeshBasicMaterial({
-    map: emblemTex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, depthWrite: false
+    map: emblemTex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, depthWrite: !!dw
   });
 }
 const shardTemplates = [];
@@ -771,35 +771,50 @@ function certTexture() {
 
 async function buildScarab() {
   const g = new THREE.Group();
-  const leftPivot = new THREE.Group(); leftPivot.position.x = -EMBLEM_W / 2;
-  const rightPivot = new THREE.Group(); rightPivot.position.x = EMBLEM_W / 2;
-  const halfGeo = (a0) => new THREE.CircleGeometry(EMBLEM_R, 20, a0, Math.PI);
-  const left = new THREE.Mesh(halfGeo(Math.PI / 2), emblemSectorMat());
-  left.scale.y = EMBLEM_SY; left.position.x = EMBLEM_W / 2;
-  const right = new THREE.Mesh(halfGeo(-Math.PI / 2), emblemSectorMat());
-  right.scale.y = EMBLEM_SY; right.position.x = -EMBLEM_W / 2;
+  // the emblem is hinged on its own centre seam: the two halves swing back from the middle
+  const leftPivot = new THREE.Group();
+  const rightPivot = new THREE.Group();
+  const halfGeo = (a0) => new THREE.CircleGeometry(EMBLEM_R, 24, a0, Math.PI);
+  const left = new THREE.Mesh(halfGeo(Math.PI / 2), emblemSectorMat(true));
+  left.scale.y = EMBLEM_SY;
+  const right = new THREE.Mesh(halfGeo(-Math.PI / 2), emblemSectorMat(true));
+  right.scale.y = EMBLEM_SY;
   leftPivot.add(left); rightPivot.add(right);
   g.add(leftPivot, rightPivot);
 
-  const cert = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.78, 1.04),
-    new THREE.MeshBasicMaterial({ map: certTexture(), transparent: true, opacity: 0, color: 0xa89878 })
-  );
-  cert.position.set(-0.02, 0.06, -0.2);
-  const pin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.115, 0.115, 0.02, 40),
-    new THREE.MeshStandardMaterial({ color: 0xd9b263, metalness: 0.92, roughness: 0.24, emissive: 0x2a1c06, emissiveIntensity: 1 })
-  );
-  pin.rotation.x = Math.PI / 2;
-  pin.position.set(0.6, -0.36, -0.14);
-  const pinFace = new THREE.Mesh(
-    new THREE.CircleGeometry(0.098, 32),
-    new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true, opacity: 0 })
-  );
-  pinFace.position.set(0.6, -0.36, -0.12);
-  g.add(cert, pin, pinFace);
+  // the seam: a flare of dawn light where the emblem breaks
+  const seamMat = new THREE.MeshBasicMaterial({ color: 0xffe0a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.1, EMBLEM_H * 1.05), seamMat);
+  seam.position.set(0, 0, 0.03);
+  g.add(seam);
 
-  g.userData = { leftPivot, rightPivot, cert, pin, pinFace, certMat: cert.material, pinFaceMat: pinFace.material };
+  // the prize: a framed certificate
+  const certTex = certTexture();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 0.85, roughness: 0.3, emissive: 0x2a1c06, emissiveIntensity: 0.8, transparent: true, opacity: 0 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.87, 1.13, 0.03), frameMat);
+  frame.position.set(0, 0.02, -0.06);
+  const certMat = new THREE.MeshStandardMaterial({ map: certTex, color: 0xd8c8a8, roughness: 0.9, metalness: 0.0, emissive: 0xffffff, emissiveMap: certTex, emissiveIntensity: 0.1, transparent: true, opacity: 0 });
+  const cert = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.06), certMat);
+  cert.position.set(0, 0.02, -0.042);
+  g.add(frame, cert);
+
+  // the pin: a gold disc with a rim and the emblem on its face
+  const pinMat = new THREE.MeshStandardMaterial({ color: 0xe8c37a, metalness: 0.95, roughness: 0.2, emissive: 0x3a2a10, emissiveIntensity: 1, transparent: true, opacity: 0 });
+  const pin = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.028, 48), pinMat);
+  disc.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.015, 14, 48), pinMat);
+  const pinFaceMat = new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true, opacity: 0, alphaTest: 0.04 });
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.128, 40), pinFaceMat);
+  face.position.z = 0.021;
+  pin.add(disc, rim, face);
+  g.add(pin);
+
+  const certLight = new THREE.PointLight(0xffe0b0, 0, 6, 2);
+  certLight.position.set(-0.5, 0.5, 0.9);
+  g.add(certLight);
+
+  g.userData = { leftPivot, rightPivot, cert, frame, certMat, frameMat, pin, pinMat, pinFaceMat, seam, seamMat, certLight };
   return g;
 }
 
@@ -815,6 +830,7 @@ async function startFinale() {
   state.scarab.position.set(0, EMBLEM_Y, 0);
   state.scarab.scale.setScalar(1);
   scene.add(state.scarab);
+  for (const f of frags) f.pivot.visible = false;
 }
 
 /* ------------------------------------------------------------------- input */
@@ -1021,24 +1037,32 @@ function update(dt) {
       }
     }
 
-    // the emblem swings open from the middle
-    const open = Math.min(1, Math.max(0, (T - 0.7) / 1.9));
+    // the emblem breaks open along its centre seam: each half hinges back from the middle
+    const open = Math.min(1, Math.max(0, (T - 0.6) / 1.8));
     const oe = 1 - Math.pow(1 - open, 3);
-    u.leftPivot.rotation.y = oe * 1.9;
-    u.rightPivot.rotation.y = -oe * 1.9;
+    u.leftPivot.rotation.y = -oe * 0.75;
+    u.rightPivot.rotation.y = oe * 0.75;
+    u.leftPivot.position.set(-oe * 0.5, 0, -oe * 0.06);
+    u.rightPivot.position.set(oe * 0.5, 0, -oe * 0.06);
+    u.seamMat.opacity = Math.max(0, 1 - Math.abs(open - 0.2) / 0.22) * 0.3;
+    u.seam.scale.x = 1 + open * 3.5;
 
-    // the prize comes forward: a certificate and a pin
-    const pk = Math.min(1, Math.max(0, (T - 1.0) / 1.7));
-    u.certMat.opacity = pk;
-    u.pinFaceMat.opacity = pk;
-    u.cert.position.z = -0.2 + pk * 0.26;
-    u.cert.position.y = 0.06 + pk * 0.08;
-    u.pin.position.set(0.6 + pk * 0.16, -0.36 + pk * 0.1, -0.14 + pk * 0.52);
-    u.pinFace.position.set(0.6 + pk * 0.16, -0.36 + pk * 0.1, -0.12 + pk * 0.52);
-    u.pin.rotation.z = T * 0.7;
+    // the prize comes forward: a framed certificate and a pin
+    const pk = Math.min(1, Math.max(0, (T - 0.85) / 1.6));
+    const pe = 1 - Math.pow(1 - pk, 3);
+    u.certMat.opacity = 1;
+    u.frameMat.opacity = 1;
+    const pinK = Math.min(1, Math.max(0, (T - 1.5) / 0.5));
+    u.pinFaceMat.opacity = pinK;
+    u.pinMat.opacity = pinK;
+    u.certLight.intensity = 0.4 + pe * 0.9;
+    u.cert.position.set(0, -0.06 + pe * 0.08, -0.62 + pe * 0.44);
+    u.frame.position.set(0, -0.06 + pe * 0.08, -0.638 + pe * 0.44);
+    u.pin.position.set(0.86 - pe * 0.14, -0.42 + pe * 0.06, -0.2 + pe * 0.62);
+    u.pin.rotation.z = (1 - pe) * -0.6;
 
-    relicLight.intensity = 1.5 + pk * 10;
-    relicLight.position.set(0, EMBLEM_Y + 0.35, 0.4);
+    relicLight.intensity = 1.5 + pk * 5;
+    relicLight.position.set(0, EMBLEM_Y + 1.0, -1.3);
     dawnLight.intensity = Math.min(1, T / 1.5) * 15;
     ambient.intensity = 0.5 + pk * 0.7;
     hemi.intensity = 0.5 + pk * 0.45;
