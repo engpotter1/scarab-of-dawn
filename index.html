@@ -39,10 +39,10 @@
   #finale h2{font-size:clamp(22px,3.4vw,42px);letter-spacing:.28em;margin:0;font-weight:400;color:#ffeec4;
     text-shadow:0 0 50px rgba(255,180,80,.6)}
   #finale .scrim{position:absolute;left:0;right:0;bottom:0;height:46vh;pointer-events:none;
-    background:linear-gradient(to top, rgba(8,6,4,.82) 0%, rgba(8,6,4,.55) 42%, rgba(8,6,4,0) 100%)}
+    background:linear-gradient(to top, rgba(6,4,2,.92) 0%, rgba(6,4,2,.72) 40%, rgba(6,4,2,0) 100%)}
   #finale h2, #finale .line, #finale .meta{position:relative}
   #finale .line{width:0;height:1px;background:#e8c07a;margin:22px 0;transition:width 1.6s .4s}
-  #finale .meta{font-size:12px;letter-spacing:.42em;color:#bda169;text-transform:uppercase;text-align:center;line-height:2.4}
+  #finale .meta{font-size:15px;letter-spacing:.4em;color:#dcc08a;text-transform:uppercase;text-align:center;line-height:2.4}
   #lightwrap{position:fixed;left:50%;bottom:5.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
     opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:5}
   #lightwrap .lbl{font-size:10px;letter-spacing:.34em;color:#c8a86a;text-transform:uppercase;white-space:nowrap}
@@ -769,7 +769,7 @@ function certTexture() {
   return t;
 }
 
-async function buildScarab() {
+function buildScarab() {
   const g = new THREE.Group();
   // the emblem is hinged on its own centre seam: the two halves swing back from the middle
   const leftPivot = new THREE.Group();
@@ -823,7 +823,7 @@ async function buildScarab() {
   return g;
 }
 
-async function startFinale() {
+function startFinale() {
   state.phase = 'finale';
   state.finaleT = 0;
   setHint('');
@@ -831,7 +831,7 @@ async function startFinale() {
   ui.hud.style.opacity = '0';
   thud();
   chime(330, 2.4, 0.1);
-  state.scarab = await buildScarab();
+  state.scarab = buildScarab();
   state.scarab.position.set(0, EMBLEM_Y, 0);
   state.scarab.scale.setScalar(1);
   scene.add(state.scarab);
@@ -1144,6 +1144,7 @@ if (CAPTURE) {
     activeAngle() { const f = activeFrag(); return f ? f.angle : 0; },
     targetAngle() { const f = activeFrag(); return f ? f.target : 0; },
     phase() { return state.phase; },
+    dbg() { return { ft: state.finaleT, sc: !!state.scarab, pend: state.pending, autoT, stage: state.stage }; },
     autoStep(msPerFrame) {
       const r = autoAdvance(msPerFrame / 1000);
       render();
