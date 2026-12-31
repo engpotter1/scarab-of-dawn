@@ -73,7 +73,7 @@
 <div class="layer" id="grain"></div>
 <div class="layer" id="hud">
   <div>Scarab of Dawn</div>
-  <div id="prog"><span id="count">0 / 3</span><span id="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i></span></div>
+  <div id="prog"><span id="count">0 / 5</span><span id="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></span></div>
 </div>
 <div id="hint"></div>
 <div id="flash"></div>
@@ -401,21 +401,56 @@ function dressShard(root) {
   return root;
 }
 
+/* the NUSC emblem, from the university's own site, broken into three wedges */
+const EMBLEM_W = 1.62, EMBLEM_H = EMBLEM_W * 267 / 320;
+const EMBLEM_Y = SLAB_Y + 0.78;
+const emblemTex = await new THREE.TextureLoader().loadAsync('./assets/nusc_logo.png');
+emblemTex.colorSpace = THREE.SRGBColorSpace;
+emblemTex.anisotropy = 4;
+
+function emblemMaterial(start, len, half) {
+  return new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    uniforms: { uTex: { value: emblemTex }, uStart: { value: start }, uLen: { value: len },
+      uHalf: { value: half === undefined ? 0 : half }, uAlpha: { value: 1 }, uGlow: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: [
+      'varying vec2 vUv; uniform sampler2D uTex; uniform float uStart, uLen, uHalf, uAlpha, uGlow;',
+      'void main(){',
+      '  vec2 p = vUv - 0.5;',
+      '  float ang = atan(p.x, p.y); if (ang < 0.0) ang += 6.2831853;',
+      '  float a = mod(ang - uStart, 6.2831853);',
+      '  if (a > uLen) discard;',
+      '  if (uHalf > 0.5 && p.x > 0.0) discard;',
+      '  if (uHalf < -0.5 && p.x < 0.0) discard;',
+      '  vec4 c = texture2D(uTex, vUv);',
+      '  if (c.a < 0.1) discard;',
+      '  float edge = min(a, uLen - a);',
+      '  vec3 col = c.rgb + uGlow * vec3(1.0,0.72,0.32) * (1.0 - smoothstep(0.0, 0.05, edge));',
+      '  gl_FragColor = vec4(col, c.a * uAlpha);',
+      '}'
+    ].join('\n')
+  });
+}
+const EMBLEM_R = EMBLEM_W / 2;
+const EMBLEM_SY = 267 / 320;
+const emblemGeo = new THREE.PlaneGeometry(EMBLEM_W, EMBLEM_H);
+function emblemSectorMat() {
+  return new THREE.MeshBasicMaterial({
+    map: emblemTex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, depthWrite: false
+  });
+}
 const shardTemplates = [];
-for (let i = 0; i < 3; i++) {
-  try {
-    const gltf = await loadGLB(`./assets/shard${i}.glb`);
-    shardTemplates.push(dressShard(fitToSize(gltf.scene, 0.66)));
-  } catch (e) {
-    shardTemplates.push(fallbackShard());
-  }
+for (let i = 0; i < 5; i++) {
+  const geo = new THREE.CircleGeometry(EMBLEM_R, 14, i * Math.PI * 2 / 5, Math.PI * 2 / 5);
+  const m = new THREE.Mesh(geo, emblemSectorMat());
+  m.scale.y = EMBLEM_SY;
+  const g = new THREE.Group(); g.add(m);
+  shardTemplates.push(g);
 }
 
-const FRAGMENTS = [
-  { target: 0.0, start: 2.4 },
-  { target: Math.PI * 0.66, start: -1.9 },
-  { target: Math.PI * 1.33, start: 1.1 }
-];
+const PIECES = 5;
+const FRAGMENTS = Array.from({ length: PIECES }, () => ({ target: 0, start: 0 }));
 
 const frags = FRAGMENTS.map((f, i) => {
   const pivot = new THREE.Group();
@@ -428,29 +463,26 @@ const frags = FRAGMENTS.map((f, i) => {
       o.material.userData.shader.uniforms.uGold.value = 0.25;
     }
   });
-  mesh.rotation.x = 0.95;
   pivot.add(mesh);
 
-  // the mark the player lines up with the notch
-  const mark = new THREE.Mesh(
-    new THREE.ConeGeometry(0.045, 0.13, 4),
-    new THREE.MeshStandardMaterial({ color: 0xffd79a, emissive: 0xffb85c, emissiveIntensity: 1.4, roughness: 0.4 })
-  );
-  mark.rotation.x = Math.PI / 2;
-  mark.position.set(0, -0.16, 0.36);
-  pivot.add(mark);
+  const mark = { material: { emissiveIntensity: 1 } };
 
-  const a = SOCKET_ANGLES[i];
-  pivot.position.set(Math.cos(a) * SOCKET_R, SLAB_Y + 0.92, Math.sin(a) * SOCKET_R * 0.8);
+  const home = new THREE.Vector3(
+    (i - (PIECES - 1) / 2) * 0.46,
+    EMBLEM_Y - 0.95 - Math.abs(i - (PIECES - 1) / 2) * 0.06,
+    0.12
+  );
+  pivot.position.copy(home);
+  pivot.rotation.z = f.target;
   pivot.visible = false;
   scene.add(pivot);
 
   return {
-    pivot, mesh, mark,
+    pivot, mesh, mark, home,
     target: f.target,
     angle: f.start,
-    baseY: SLAB_Y + 0.92,
-    state: 'idle',   // idle | incoming | active | locked
+    baseY: home.y,
+    state: 'idle',   // idle | active | dragging | locked
     t: 0
   };
 });
@@ -560,6 +592,7 @@ const state = {
   light: 1,
   shadowZ: -3.6,
   flash: 0,
+  zoom: 0,
   stage: 0,
   survived: 0,
   night: 1
@@ -588,16 +621,14 @@ function setHint(text, aligned = false) {
   ui.hint.classList.toggle('aligned', aligned);
 }
 
-function beginFragment(i) {
-  const f = frags[i];
-  if (!f) return;
-  state.index = i;
-  f.state = 'incoming';
-  f.t = 0;
-  f.pivot.visible = true;
-  f.pivot.position.y = f.baseY + 1.5;
-  f.pivot.scale.setScalar(0.01);
-  setHint('Turn the fragment');
+function beginFragment() {
+  for (const f of frags) {
+    f.state = 'active';
+    f.pivot.visible = true;
+    f.pivot.position.copy(f.home);
+    f.pivot.scale.setScalar(1);
+  }
+  setHint('Drag the pieces into the emblem');
 }
 
 function activeFrag() {
@@ -619,31 +650,37 @@ function norm(a) {
 
 function isAligned(f) { return Math.abs(norm(f.angle - f.target)) < 0.16; }
 
-function attemptLock() {
-  const f = activeFrag();
-  if (!f) return;
-  if (isAligned(f)) {
-    f.state = 'locked';
-    f.pivot.position.y = SLAB_Y + 0.13;
-    sockets[state.index].filled = true;
-    sockets[state.index].ring.material.emissive.setHex(0xffcf8a);
-    sockets[state.index].ring.material.emissiveIntensity = 1.6;
-    ui.pips[state.index].classList.add('on');
-    chime(660 + state.index * 220, 1.6, 0.13);
-    spawnBurst(f.pivot.position.clone());
-    state.flash = 1;
-    state.shake = 0.5;
-    ui.pips[state.index].classList.add('on');
-    ui.count.textContent = (state.index + 1) + ' / 3';
-    state.light = Math.min(1, state.light + 0.42);
-    state.shadowZ = Math.max(-4.3, state.shadowZ - 1.35);
-    state.stage += 1;
-    setHint('Set');
-    state.pending = 0.62;
+function placePiece(f) {
+  if (!f || f.state === 'locked') return;
+  f.state = 'locked';
+  f.pivot.position.set(0, EMBLEM_Y, 0.03);
+  f.pivot.rotation.set(0, 0, f.target);
+  spawnBurst(new THREE.Vector3(0, EMBLEM_Y, 0.08));
+  state.flash = 1;
+  state.shake = 0.45;
+  chime(660 + state.stage * 110, 1.4, 0.12);
+  state.stage += 1;
+  const pip = ui.pips[state.stage - 1];
+  if (pip) pip.classList.add('on');
+  ui.count.textContent = state.stage + ' / ' + PIECES;
+  state.light = Math.min(1, state.light + 0.16);
+  state.shadowZ = Math.max(-4.3, state.shadowZ - 0.55);
+  if (state.stage >= PIECES) {
+    setHint('The emblem is whole');
+    state.pending = 0.85;
   } else {
-    thud();
-    setHint('Not aligned, keep turning', false);
+    setHint('Drag the pieces into the emblem');
   }
+}
+
+function nextPiece() {
+  for (const f of frags) if (f.state === 'active' || f.state === 'idle') return f;
+  return null;
+}
+
+function attemptLock() {
+  const f = nextPiece();
+  if (f) placePiece(f);
 }
 
 /* ------------------------------------------------------------------ scarab */
@@ -697,46 +734,73 @@ function basaltGoldMaterial() {
   return mat;
 }
 
+function certTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 680;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 512, 680);
+  g.addColorStop(0, '#f7e9c8'); g.addColorStop(1, '#e6cfa0');
+  x.fillStyle = g; x.fillRect(0, 0, 512, 680);
+  x.strokeStyle = '#a8853f'; x.lineWidth = 9; x.strokeRect(24, 24, 464, 632);
+  x.strokeStyle = '#c9a45c'; x.lineWidth = 2; x.strokeRect(42, 42, 428, 596);
+  x.textAlign = 'center';
+  x.fillStyle = '#4a3a1c'; x.font = '24px Georgia';
+  x.fillText('NATIONAL UNIVERSITY', 256, 120);
+  x.fillText('OF SADAT CITY', 256, 152);
+  x.fillStyle = '#7a5a1e'; x.font = '42px Georgia';
+  x.fillText('CERTIFICATE', 256, 250);
+  x.fillStyle = '#5b451f'; x.font = '20px Georgia';
+  x.fillText('OF ACHIEVEMENT', 256, 288);
+  x.strokeStyle = '#a8853f'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(150, 320); x.lineTo(362, 320); x.stroke();
+  x.fillStyle = '#4a3a1c'; x.font = '26px Georgia';
+  x.fillText('SCARAB OF DAWN', 256, 384);
+  x.fillStyle = '#6b5326'; x.font = '17px Georgia';
+  x.fillText('A playable entry for the Z-Axis Awards 2027', 256, 420);
+  x.fillText('Gaming track', 256, 446);
+  x.fillStyle = '#8a6a2c'; x.font = '15px Georgia';
+  x.fillText('THE SHRINE KEPT ITS LIGHT', 256, 520);
+  x.beginPath(); x.arc(256, 578, 44, 0, Math.PI * 2);
+  x.strokeStyle = '#b98f3c'; x.lineWidth = 3; x.stroke();
+  x.fillStyle = '#b98f3c'; x.font = 'bold 20px Georgia';
+  x.fillText('NUSC', 256, 585);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 async function buildScarab() {
-  try {
-    const gltf = await loadGLB('./assets/scarab.glb');
-    const mats = [];
-    gltf.scene.traverse(o => {
-      if (!o.isMesh) return;
-      const geo = o.geometry;
-      if (!geo.attributes.normal) geo.computeVertexNormals();
-      if (geo.index) addInlayAttribute(geo);
-      const mat = basaltGoldMaterial();
-      o.material = mat;
-      mats.push(mat);
-      o.castShadow = true;
-      o.receiveShadow = true;
-    });
-    const inner = fitToSize(gltf.scene, 1.5);
-    // stand the plaque up so the carving faces the shrine instead of its edge
-    inner.rotation.x = 1.05;
-    const wrap = new THREE.Group();
-    wrap.add(inner);
-    wrap.userData.mats = mats;
-    return wrap;
-  } catch (e) {
-    // procedural stand-in so the shrine always completes
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8f7a4e, roughness: 0.5, metalness: 0.55, emissive: 0x3a2408, emissiveIntensity: 0.7 });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), bodyMat);
-    body.scale.set(1, 0.62, 1.35); body.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 14), bodyMat);
-    head.position.set(0, 0.04, 0.52); head.castShadow = true;
-    const wingGeo = new THREE.SphereGeometry(0.36, 20, 14, 0, Math.PI);
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0xa08a5c, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide, emissive: 0x2a1c08, emissiveIntensity: 0.6 });
-    const wL = new THREE.Mesh(wingGeo, wingMat); wL.position.set(-0.2, 0.14, -0.05); wL.rotation.z = 0.35; wL.castShadow = true;
-    const wR = wL.clone(); wR.position.x = 0.2; wR.rotation.z = -0.35;
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 8), bodyMat);
-    horn.position.set(0, 0.02, 0.66); horn.rotation.x = Math.PI / 2;
-    g.add(body, head, wL, wR, horn);
-    const wrap = new THREE.Group(); wrap.add(g);
-    return wrap;
-  }
+  const g = new THREE.Group();
+  const leftPivot = new THREE.Group(); leftPivot.position.x = -EMBLEM_W / 2;
+  const rightPivot = new THREE.Group(); rightPivot.position.x = EMBLEM_W / 2;
+  const halfGeo = (a0) => new THREE.CircleGeometry(EMBLEM_R, 20, a0, Math.PI);
+  const left = new THREE.Mesh(halfGeo(Math.PI / 2), emblemSectorMat());
+  left.scale.y = EMBLEM_SY; left.position.x = EMBLEM_W / 2;
+  const right = new THREE.Mesh(halfGeo(-Math.PI / 2), emblemSectorMat());
+  right.scale.y = EMBLEM_SY; right.position.x = -EMBLEM_W / 2;
+  leftPivot.add(left); rightPivot.add(right);
+  g.add(leftPivot, rightPivot);
+
+  const cert = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.78, 1.04),
+    new THREE.MeshBasicMaterial({ map: certTexture(), transparent: true, opacity: 0, color: 0xa89878 })
+  );
+  cert.position.set(-0.02, 0.06, -0.2);
+  const pin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.115, 0.115, 0.02, 40),
+    new THREE.MeshStandardMaterial({ color: 0xd9b263, metalness: 0.92, roughness: 0.24, emissive: 0x2a1c06, emissiveIntensity: 1 })
+  );
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(0.6, -0.36, -0.14);
+  const pinFace = new THREE.Mesh(
+    new THREE.CircleGeometry(0.098, 32),
+    new THREE.MeshBasicMaterial({ map: emblemTex, transparent: true, opacity: 0 })
+  );
+  pinFace.position.set(0.6, -0.36, -0.12);
+  g.add(cert, pin, pinFace);
+
+  g.userData = { leftPivot, rightPivot, cert, pin, pinFace, certMat: cert.material, pinFaceMat: pinFace.material };
+  return g;
 }
 
 async function startFinale() {
@@ -748,31 +812,60 @@ async function startFinale() {
   thud();
   chime(330, 2.4, 0.1);
   state.scarab = await buildScarab();
-  state.scarab.position.set(0, SLAB_Y + 0.1, 0);
-  state.scarab.scale.setScalar(0.001);
+  state.scarab.position.set(0, EMBLEM_Y, 0);
+  state.scarab.scale.setScalar(1);
   scene.add(state.scarab);
 }
 
 /* ------------------------------------------------------------------- input */
-function onDown(x) {
-  if (state.phase !== 'playing') return;
-  state.dragging = true;
-  state.lastX = x;
+const ray = new THREE.Raycaster();
+const ndcV = new THREE.Vector2();
+const planeZ = new THREE.Plane();
+function pointerWorld(x, y, z) {
+  ndcV.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndcV, camera);
+  planeZ.set(new THREE.Vector3(0, 0, 1), -z);
+  const p = new THREE.Vector3();
+  return ray.ray.intersectPlane(planeZ, p) ? p : new THREE.Vector3();
 }
-function onMove(x) {
-  if (!state.dragging) return;
-  const dx = x - state.lastX;
-  state.lastX = x;
-  rotateActive(dx * 0.011);
+let held = null;
+function onDown(x, y) {
+  if (state.phase !== 'playing') return;
+  let best = null, bestD = 1e9;
+  for (const f of frags) {
+    if (f.state !== 'active') continue;
+    const q = f.pivot.position.clone().project(camera);
+    const sx = (q.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-q.y * 0.5 + 0.5) * window.innerHeight;
+    const d = Math.hypot(sx - x, sy - y);
+    if (d < bestD) { bestD = d; best = f; }
+  }
+  if (best && bestD < 120) {
+    held = best;
+    best.state = 'dragging';
+    best.grab = pointerWorld(x, y, best.pivot.position.z).sub(best.pivot.position);
+    setHint('Drop it into the emblem');
+  }
+}
+function onMove(x, y) {
+  if (!held) return;
+  held.pivot.position.copy(pointerWorld(x, y, held.pivot.position.z).sub(held.grab));
 }
 function onUp() {
-  if (!state.dragging) return;
-  state.dragging = false;
-  attemptLock();
+  if (!held) return;
+  const f = held;
+  held = null;
+  const d = Math.hypot(f.pivot.position.x, f.pivot.position.y - EMBLEM_Y);
+  if (d < 0.55) placePiece(f);
+  else {
+    f.state = 'active';
+    f.pivot.position.copy(f.home);
+    setHint('Drag the pieces into the emblem');
+  }
 }
 
-canvas.addEventListener('pointerdown', e => { initAudio(); onDown(e.clientX); });
-window.addEventListener('pointermove', e => onMove(e.clientX));
+canvas.addEventListener('pointerdown', e => { initAudio(); onDown(e.clientX, e.clientY); });
+window.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
 window.addEventListener('pointerup', onUp);
 window.addEventListener('keydown', e => {
   if (state.phase !== 'playing') return;
@@ -788,7 +881,7 @@ document.getElementById('go').addEventListener('click', () => {
   ui.hud.style.opacity = '1';
   ui.lightWrap.style.opacity = '1';
   state.phase = 'playing';
-  beginFragment(0);
+  beginFragment();
 });
 
 ui.again.addEventListener('click', () => { location.reload(); });
@@ -798,7 +891,7 @@ function gameOver() {
   state.phase = 'over';
   thud();
   const score = Math.floor(state.stage * 100 + state.survived * 10);
-  ui.score.innerHTML = 'You lit ' + state.stage + ' of 3 marks and held the dark back for ' +
+  ui.score.innerHTML = 'You set ' + state.stage + ' of ' + PIECES + ' pieces and held the dark back for ' +
     Math.floor(state.survived) + 's.<br>Score ' + score;
   ui.over.style.display = 'flex';
 }
@@ -836,11 +929,15 @@ function update(dt) {
 
   // camera breathing
   if (state.phase !== 'finale') {
-    const push = state.phase === 'playing' ? state.index * 0.14 : 0;
-    camera.position.x = camBase.x + Math.sin(t * 0.31) * 0.075 + Math.sin(t * 0.13) * 0.05;
-    camera.position.y = camBase.y + (viewK - 1) * 1.05 + Math.sin(t * 0.23 + 1.1) * 0.045 - push * 0.18;
-    camera.position.z = camBase.z * viewK - push - Math.sin(t * 0.17) * 0.06;
-    camera.lookAt(camTarget);
+    if (state.phase === 'playing') state.zoom = Math.min(1, state.zoom + dt * 0.55);
+    const z = state.zoom;
+    const ze = 1 - Math.pow(1 - z, 3);
+    const nearZ = 2.45 + (viewK - 1) * 1.9;
+    camera.position.x = camBase.x + Math.sin(t * 0.31) * 0.075 * (1 - ze) + Math.sin(t * 0.13) * 0.05;
+    camera.position.y = camBase.y + (viewK - 1) * 1.05 + Math.sin(t * 0.23 + 1.1) * 0.045;
+    camera.position.y += ze * (EMBLEM_Y - 0.45 - camera.position.y);
+    camera.position.z = (camBase.z * viewK) * (1 - ze) + nearZ * ze - Math.sin(t * 0.17) * 0.06;
+    camera.lookAt(0, camTarget.y + ze * (EMBLEM_Y - 0.12 - camTarget.y), 0);
   }
   if (state.shake > 0) {
     const k = state.shake * state.shake;
@@ -880,27 +977,23 @@ function update(dt) {
     const f = frags[i];
     if (f.state === 'idle') continue;
 
-    if (f.state === 'incoming') {
-      f.t += dt;
-      const k = Math.min(1, f.t / 1.15);
-      const e = 1 - Math.pow(1 - k, 3);
-      f.pivot.position.y = f.baseY + 1.5 * (1 - e);
-      f.pivot.scale.setScalar(0.01 + 0.99 * e);
-      f.angle += dt * 1.6 * (1 - k);
-      if (k >= 1) { f.state = 'active'; f.pivot.scale.setScalar(1); }
+    if (f.state === 'locked') continue;
+    if (f.state === 'active') {
+      f.pivot.position.y = f.home.y + Math.sin(t * 1.3 + i * 1.7) * 0.035;
+      f.pivot.rotation.y = Math.sin(t * 0.9 + i) * 0.14;
+      f.pivot.rotation.z = f.target;
     }
 
-    f.pivot.rotation.y = f.angle;
-    f.pivot.rotation.z = Math.sin(t * 1.1 + i) * 0.05;
-
-    if (f.state === 'active' && state.phase === 'playing') {
-      const al = isAligned(f);
-      f.mark.material.emissiveIntensity = al ? 3.2 : 1.2;
-      sockets[i].ring.material.emissive.setHex(al ? 0xffd89a : 0x000000);
-      sockets[i].ring.material.emissiveIntensity = al ? 1.5 + Math.sin(t * 9) * 0.5 : 0;
-      if (state.phase === 'playing' && al !== state.aligned) {
-        state.aligned = al;
-        setHint(al ? 'Release to set it' : 'Turn the fragment', al);
+    if (f.state === 'dragging') {
+      const near = Math.hypot(f.pivot.position.x, f.pivot.position.y - EMBLEM_Y) < 0.55;
+      f.mark.material.emissiveIntensity = near ? 3.4 : 1.4;
+      if (sockets[i]) {
+        sockets[i].ring.material.emissive.setHex(near ? 0xffd89a : 0x000000);
+        sockets[i].ring.material.emissiveIntensity = near ? 1.6 + Math.sin(t * 9) * 0.5 : 0;
+      }
+      if (near !== state.aligned) {
+        state.aligned = near;
+        setHint(near ? 'Let go to set it' : 'Drop it into the emblem', near);
       }
     }
   }
@@ -910,47 +1003,59 @@ function update(dt) {
     state.pending -= dt;
     if (state.pending <= 0) {
       state.pending = 0;
-      if (state.index + 1 < frags.length) beginFragment(state.index + 1);
-      else startFinale();
+      startFinale();
     }
   }
 
   if (state.phase === 'finale' && state.scarab) {
     state.finaleT += dt;
-    const k = Math.min(1, state.finaleT / 3.4);
-    const e = 1 - Math.pow(1 - k, 3);
-    state.scarab.position.y = SLAB_Y + 0.12 + e * 0.95;
-    state.scarab.scale.setScalar(0.001 + e * 0.80);
-    const spin = 0.62 * (1 - Math.exp(-state.finaleT * 0.7));
-    state.scarab.rotation.y = spin + Math.sin(state.finaleT * 0.4) * 0.035;
-    relicLight.intensity = e * 9;
-    relicLight.position.y = SLAB_Y + 0.9 + e * 0.5;
-    ui.hud.style.opacity = String(Math.max(0, 1 - e * 1.6));
-    if (state.scarab.userData.mats) {
-      window.__scarabProbe = { mats: state.scarab.userData.mats.length, shader: !!state.scarab.userData.mats[0].userData.shader, gold: state.scarab.userData.mats[0].userData.shader ? state.scarab.userData.mats[0].userData.shader.uniforms.uGold.value : -1 };
-      for (const m of state.scarab.userData.mats) {
-        const sh = m.userData.shader;
-        if (sh) sh.uniforms.uGold.value = e * 1.5;
+    const T = state.finaleT;
+    const u = state.scarab.userData;
+
+    // the three wedges fuse into the whole emblem
+    const fuse = Math.min(1, T / 0.7);
+    for (const f of frags) {
+      const m = f.pivot.children[0];
+      if (m && m.material && m.material.uniforms && m.material.uniforms.uAlpha) {
+        m.material.uniforms.uAlpha.value = 1 - fuse;
       }
     }
 
-    dawnLight.intensity = e * 15;
-    ambient.intensity = 0.55 + e * 0.5;
-    hemi.intensity = 0.55 + e * 0.35;
+    // the emblem swings open from the middle
+    const open = Math.min(1, Math.max(0, (T - 0.7) / 1.9));
+    const oe = 1 - Math.pow(1 - open, 3);
+    u.leftPivot.rotation.y = oe * 1.9;
+    u.rightPivot.rotation.y = -oe * 1.9;
+
+    // the prize comes forward: a certificate and a pin
+    const pk = Math.min(1, Math.max(0, (T - 1.0) / 1.7));
+    u.certMat.opacity = pk;
+    u.pinFaceMat.opacity = pk;
+    u.cert.position.z = -0.2 + pk * 0.26;
+    u.cert.position.y = 0.06 + pk * 0.08;
+    u.pin.position.set(0.6 + pk * 0.16, -0.36 + pk * 0.1, -0.14 + pk * 0.52);
+    u.pinFace.position.set(0.6 + pk * 0.16, -0.36 + pk * 0.1, -0.12 + pk * 0.52);
+    u.pin.rotation.z = T * 0.7;
+
+    relicLight.intensity = 1.5 + pk * 10;
+    relicLight.position.set(0, EMBLEM_Y + 0.35, 0.4);
+    dawnLight.intensity = Math.min(1, T / 1.5) * 15;
+    ambient.intensity = 0.5 + pk * 0.7;
+    hemi.intensity = 0.5 + pk * 0.45;
     relief.material.emissive.setHex(0xffc074);
-    relief.material.emissiveIntensity = e * 0.55;
+    relief.material.emissiveIntensity = pk * 0.4;
 
-    camera.position.z = camBase.z * viewK - e * (2.65 + (viewK - 1) * 2.6);
-    camera.position.y = camBase.y + (viewK - 1) * 1.05 - e * 1.05;
-    camera.position.x = camBase.x + Math.sin(state.finaleT * 0.5) * 0.03;
-    camera.lookAt(0, 1.55 + e * 0.40, 0);
+    camera.position.z = camBase.z * viewK - pk * (1.85 + (viewK - 1) * 2.2);
+    camera.position.y = camBase.y + (viewK - 1) * 1.05 - pk * 0.85;
+    camera.position.x = camBase.x + Math.sin(T * 0.5) * 0.03;
+    camera.lookAt(0, EMBLEM_Y - 0.1, 0);
 
-    if (state.phase === 'finale' && state.finaleT > 3.2) {
-      const cardK = Math.min(1, (state.finaleT - 3.2) / 1.3);
+    if (T > 3.2) {
+      const cardK = Math.min(1, (T - 3.2) / 1.3);
       ui.finale.style.opacity = String(cardK);
       ui.finale.querySelector('.line').style.width = (cardK * 190) + 'px';
       if (!state.cardShown) { state.cardShown = true; chime(520, 3.2, 0.1); }
-      if (state.finaleT > 9) state.phase = 'done';
+      if (T > 9) state.phase = 'done';
     }
   }
 }
@@ -979,23 +1084,12 @@ ui.loading.remove();
 
 function autoAdvance(dt) {
   autoT += dt;
-  const plan = [
-    { from: 1.6, lock: 7.8 },
-    { from: 9.2, lock: 15.8 },
-    { from: 17.2, lock: 23.6 }
-  ];
-  const f = activeFrag();
-  if (f) {
-    const step = plan[state.index];
-    if (step && autoT > step.from && autoT < step.lock) {
-      const diff = norm(f.target - f.angle);
-      const human = 1 + 0.45 * Math.sin(autoT * 5.3) + 0.2 * Math.sin(autoT * 2.1);
-      const d = Math.max(-0.085, Math.min(0.085, diff * 0.16)) * human;
-      rotateActive(d);
-    } else if (step && autoT >= step.lock) {
-      if (!isAligned(f)) { f.angle = f.target; }
-      attemptLock();
-    }
+  const plan = [3.2, 6.4, 9.6, 12.8, 16.0];
+  while (state.stage < PIECES && autoT >= plan[state.stage]) {
+    const f = nextPiece();
+    if (!f) break;
+    f.pivot.position.set(0, EMBLEM_Y - 0.25, 0.06);
+    placePiece(f);
   }
   update(dt);
   return { t: autoT, phase: state.phase, index: state.index };
@@ -1009,7 +1103,7 @@ if (CAPTURE) {
       ui.hud.style.opacity = '1';
       ui.lightWrap.style.opacity = '1';
       state.phase = 'playing';
-      beginFragment(0);
+      beginFragment();
     },
     step(ms) { update(ms / 1000); render(); },
     ff(ms) { let l = ms; while (l > 0) { const s = Math.min(40, l); update(s / 1000); l -= s; } },
