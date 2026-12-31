@@ -1055,8 +1055,9 @@ function update(dt) {
     // the prize comes forward: a framed certificate and a pin
     const pk = Math.min(1, Math.max(0, (T - 1.15) / 1.5));
     const pe = 1 - Math.pow(1 - pk, 3);
-    u.certMat.opacity = 1;
-    u.frameMat.opacity = 1;
+    const showCert = T > 0.42 ? 1 : 0;
+    u.certMat.opacity = showCert;
+    u.frameMat.opacity = showCert;
     const pinK = Math.min(1, Math.max(0, (T - 1.9) / 0.5));
     u.pinFaceMat.opacity = pinK;
     u.pinMat.opacity = pinK;
