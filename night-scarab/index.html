@@ -248,8 +248,9 @@ function tick(){
   const bob = Math.sin(now*0.00035) * 0.18;
   // portrait screens need to stand further back so the whole courtyard fits
   const aspect = innerWidth / innerHeight;
-  const fit = aspect < 1 ? Math.min(2.15, 1 + (1/aspect - 1) * 0.92) : 1;
-  target.y = aspect < 1 ? 2.15 : 1.35;
+  const fit = aspect < 1 ? Math.min(2.0, 1 + (1/aspect - 1) * 0.69) : 1;
+  target.y = aspect < 1 ? 1.55 : 1.35;
+  target.x = aspect < 1 ? -0.5 : 0;
   const r = orbit.radius * fit;
   const h = orbit.height * (0.72 + 0.28*fit) + bob;
   camera.position.set(Math.sin(orbit.angle) * r, h, Math.cos(orbit.angle) * r);
