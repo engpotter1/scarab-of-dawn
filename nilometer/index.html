@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='4' y='2' width='8' height='12' fill='%23c8a05a'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Mizan al-Nil - The Flood Gauge</title>
+<style>
+  html,body{margin:0;height:100%;background:#05070a;overflow:hidden;color:#e8d6b4;
+    font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none;
+    touch-action:none;overscroll-behavior:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .layer{position:fixed;inset:0;pointer-events:none}
+  #vignette{background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 75%,rgba(0,0,0,.94) 100%)}
+  #hud{padding:22px 26px;display:flex;justify-content:space-between;align-items:flex-start;
+    font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:#b99b62;opacity:0;transition:opacity .9s}
+  #hud.on{opacity:1}
+  #gauge{display:flex;align-items:center;gap:14px}
+  #bar{width:8px;height:150px;border:1px solid rgba(190,160,105,.55);position:relative;background:rgba(0,0,0,.35)}
+  #fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(180deg,#7fd3c8,#2b6f74);transition:height .25s}
+  .mark{position:absolute;left:-7px;right:-7px;height:1px;background:rgba(232,200,140,.75)}
+  .mark span{position:absolute;left:16px;top:-8px;font-size:9px;letter-spacing:.2em;color:#d9bd85}
+  #cubits{font-size:26px;letter-spacing:.1em;color:#f0dcb2}
+  #cubits small{display:block;font-size:9px;letter-spacing:.3em;color:#9d824f;margin-top:4px}
+  #title{text-align:right;font-size:11px;line-height:1.9;color:#8f7748;letter-spacing:.24em}
+  #prompt{position:fixed;left:0;right:0;bottom:96px;text-align:center;font-size:17px;letter-spacing:.14em;
+    color:#f4e2bb;opacity:0;transition:opacity .5s;text-shadow:0 0 24px rgba(255,205,120,.5);padding:0 18px}
+  #prompt.on{opacity:1}
+  #prompt b{color:#ffd98a;font-weight:400}
+  #actions{position:fixed;left:0;right:0;bottom:26px;display:flex;gap:14px;justify-content:center;
+    opacity:0;transition:opacity .4s;pointer-events:none}
+  #actions.on{opacity:1;pointer-events:auto}
+  .btn{background:rgba(10,14,18,.72);border:1px solid rgba(200,168,108,.6);color:#f0dcb2;
+    padding:13px 22px;font-family:inherit;font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    cursor:pointer;backdrop-filter:blur(3px);transition:all .3s}
+  .btn:hover,.btn:active{background:#f0dcb2;color:#0d0a05}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    background:radial-gradient(ellipse at 50% 55%,rgba(14,12,9,.86),rgba(4,6,9,.98));transition:opacity 1s;
+    padding:0 24px;box-sizing:border-box;text-align:center;z-index:10}
+  #start h1{font-size:clamp(26px,6vw,58px);letter-spacing:.14em;margin:0 0 6px;font-weight:400;color:#f6e6c2;
+    text-shadow:0 0 46px rgba(255,190,90,.3);line-height:1.2}
+  #start .ar{font-size:clamp(16px,3.4vw,26px);color:#b99b62;letter-spacing:.05em;margin-bottom:22px;direction:rtl}
+  #start p{max-width:560px;line-height:1.75;color:#cbb795;font-size:14px;margin:0 0 12px}
+  #start .keys{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8f7748;margin:14px 0 26px}
+  #start button{background:none;border:1px solid #b08d4d;color:#f6e2b6;padding:15px 34px;font-family:inherit;
+    font-size:12px;letter-spacing:.3em;text-transform:uppercase;cursor:pointer;transition:all .35s}
+  #start button:hover{background:#f6e2b6;color:#120d06;box-shadow:0 0 40px rgba(255,205,120,.45)}
+  #end{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;
+    background:rgba(4,6,9,.82);text-align:center;padding:0 26px;z-index:9;backdrop-filter:blur(2px)}
+  #end h2{font-size:clamp(22px,4.6vw,40px);letter-spacing:.12em;font-weight:400;color:#f6e6c2;margin:0 0 14px}
+  #end p{max-width:540px;line-height:1.8;color:#cbb795;font-size:15px;margin:0 0 26px}
+  #end button{background:none;border:1px solid #b08d4d;color:#f6e2b6;padding:13px 28px;font-family:inherit;
+    font-size:11px;letter-spacing:.28em;text-transform:uppercase;cursor:pointer}
+  #end button:hover{background:#f6e2b6;color:#120d06}
+  #end .stats{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#8f7748;margin-bottom:22px}
+  #vrwrap{position:fixed;left:18px;bottom:18px;z-index:8}
+  #vrwrap .desk{font-size:9px;letter-spacing:.26em;text-transform:uppercase;color:#8f7748;opacity:.75}
+  #vrwrap button{background:rgba(10,14,18,.7)!important;border:1px solid rgba(200,168,108,.55)!important;
+    color:#f0dcb2!important;font-family:Georgia,serif!important;font-size:11px!important;letter-spacing:.2em!important;
+    padding:10px 14px!important;border-radius:0!important;opacity:.85}
+  #load{position:fixed;left:0;right:0;bottom:40px;text-align:center;font-size:11px;letter-spacing:.3em;
+    text-transform:uppercase;color:#7d6739;opacity:0;transition:opacity .5s}
+  #load.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="layer" id="vignette"></div>
+<div class="layer" id="hud">
+  <div id="gauge">
+    <div id="bar">
+      <div id="fill"></div>
+      <div class="mark" style="bottom:50%"><span>14</span></div>
+      <div class="mark" style="bottom:75%"><span>16</span></div>
+      <div class="mark" style="bottom:25%"><span>12</span></div>
+    </div>
+    <div id="cubits">0<small>cubits</small></div>
+  </div>
+  <div id="title">Mizan al-Nil<br><span style="color:#6d5a34">the flood gauge</span></div>
+</div>
+<div id="prompt"></div>
+<div id="actions">
+  <button class="btn" id="bOpen">Open the sluice</button>
+  <button class="btn" id="bHold">Hold the water</button>
+</div>
+<div id="load">reading the gauge…</div>
+<div id="vrwrap"></div>
+
+<div id="start">
+  <h1>Mizan al-Nil</h1>
+  <div class="ar">ميزان النيل</div>
+  <p>You are inside the nilometer, the stone well that told Egypt how high the Nile would rise.</p>
+  <p>The water is climbing past the cubit marks. At each mark you choose: open the sluice and send the flood out to the fields, or hold it and gamble on a richer year.</p>
+  <div class="keys">drag to look · WASD to move · E to work the lever</div>
+  <button id="begin">Enter the shaft</button>
+</div>
+
+<div id="end">
+  <h2 id="endTitle"></h2>
+  <p id="endBody"></p>
+  <div class="stats" id="endStats"></div>
+  <button id="again">Descend again</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from './vendor/webxr/VRButton.js';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+
+/* ---------- constants ---------- */
+const CUBIT = 0.5;                 // metres per cubit
+const FLOOR_Y = 0;                 // well floor
+const LEDGE_Y = 6.4;               // where the player stands
+const SHAFT_TOP = 22;
+const SHAFT_R = 6.6;
+const START_WATER = 3.4;
+const MARKS = [12, 14, 16];        // cubit thresholds
+const RISING = 0.052;              // metres per second
+
+/* ---------- renderer / scene ---------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.xr.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+scene.fog = new THREE.FogExp2(0x080b10, 0.019);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 200);
+const rig = new THREE.Group();          // player rig; camera rides inside
+rig.position.set(5.8, LEDGE_Y + 1.62, 0);
+scene.add(rig);
+rig.add(camera);
+
+/* ---------- lights ---------- */
+const hemi = new THREE.HemisphereLight(0x4a6b82, 0x2a1f12, 1.35);
+scene.add(new THREE.AmbientLight(0x6b5533, 0.55));
+scene.add(hemi);
+
+const shaftLight = new THREE.SpotLight(0xffe0a8, 300, 46, 0.5, 0.7, 1.25);
+shaftLight.position.set(0.6, SHAFT_TOP + 1, 0.4);
+shaftLight.target.position.set(0, 1.5, 0);
+scene.add(shaftLight, shaftLight.target);
+
+const ledgeLight = new THREE.PointLight(0xffbe6e, 42, 20, 2);
+ledgeLight.position.set(1.8, LEDGE_Y + 2.1, 3.4);
+scene.add(ledgeLight);
+
+const fillLight = new THREE.SpotLight(0xffd7a8, 55, 34, 0.9, 0.8, 1.3);
+fillLight.position.set(4.6, LEDGE_Y + 2.4, 0.4);
+fillLight.target.position.set(0, 5.4, 0);
+scene.add(fillLight, fillLight.target);
+
+const waterGlow = new THREE.PointLight(0x4fd0c4, 16, 22, 2);
+waterGlow.position.set(0, START_WATER + 0.6, 0);
+scene.add(waterGlow);
+
+/* ---------- materials ---------- */
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d5f49, roughness: 0.93, metalness: 0.02, flatShading: true });
+const stoneDark = new THREE.MeshStandardMaterial({ color: 0x574c3b, roughness: 0.97, metalness: 0.0, flatShading: true });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xc9a05a, roughness: 0.42, metalness: 0.55 });
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3f26, roughness: 0.8, metalness: 0.05 });
+const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: 0.45, metalness: 0.7 });
+
+/* ---------- the shaft ---------- */
+const shaft = new THREE.Group();
+scene.add(shaft);
+
+// octagonal wall, inside-out
+{
+  const g = new THREE.CylinderGeometry(SHAFT_R, SHAFT_R * 1.04, SHAFT_TOP - FLOOR_Y, 8, 12, true);
+  const wall = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+    color: 0x6a5c46, roughness: 0.96, metalness: 0.0, side: THREE.BackSide, flatShading: true
+  }));
+  wall.position.y = (SHAFT_TOP + FLOOR_Y) / 2;
+  wall.rotation.y = Math.PI / 8;
+  shaft.add(wall);
+
+  // floor of the well
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_R * 0.98, SHAFT_R * 0.98, 0.4, 8), stoneDark);
+  floor.position.y = FLOOR_Y - 0.2;
+  floor.rotation.y = Math.PI / 8;
+  shaft.add(floor);
+}
+
+// corbel rings climbing the wall
+for (let y = 1.2; y < SHAFT_TOP - 1; y += 2.1) {
+  const ring = new THREE.Group();
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.PI / 8;
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.34, 0.62), stoneMat);
+    const r = SHAFT_R - 0.28;
+    blk.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    blk.rotation.y = -a + Math.PI / 2;
+    blk.rotation.z = (i % 2 ? 1 : -1) * 0.02;
+    ring.add(blk);
+  }
+  shaft.add(ring);
+}
+
+/* ---------- the graduated column ---------- */
+const column = new THREE.Group();
+column.position.set(0, 0, 0);
+scene.add(column);
+{
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.58, 11.0, 8), new THREE.MeshStandardMaterial({ color: 0x7d6c50, roughness: 0.86, metalness: 0.04, flatShading: true }));
+  core.position.y = FLOOR_Y + 5.5;
+  column.add(core);
+
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.5, 0.3, 8), stoneMat);
+  cap.position.y = FLOOR_Y + 11.1;
+  column.add(cap);
+
+  // cubit marks: every cubit a thin band, the three thresholds gilded
+  for (let c = 1; c <= 18; c++) {
+    const isMark = MARKS.includes(c);
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.505, 0.505, isMark ? 0.055 : 0.02, 8),
+      isMark ? goldMat : new THREE.MeshStandardMaterial({ color: 0x2a2419, roughness: 0.9 })
+    );
+    band.position.y = FLOOR_Y + c * CUBIT;
+    column.add(band);
+  }
+}
+
+/* ---------- the ledge the player stands on ---------- */
+const ledge = new THREE.Group();
+scene.add(ledge);
+{
+  const shape = new THREE.Shape();
+  const r0 = 3.2, r1 = SHAFT_R - 0.15;
+  shape.absarc(0, 0, r1, THREE.MathUtils.degToRad(-58), THREE.MathUtils.degToRad(58), false);
+  shape.absarc(0, 0, r0, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(-58), true);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false, curveSegments: 8 });
+  const slab = new THREE.Mesh(g, stoneMat);
+  slab.rotation.x = -Math.PI / 2;
+  slab.position.y = LEDGE_Y;
+  ledge.add(slab);
+
+  // low parapet along the inner edge
+  const par = new THREE.Mesh(new THREE.TorusGeometry(r0 + 0.06, 0.09, 6, 24, THREE.MathUtils.degToRad(116)), stoneDark);
+  par.rotation.x = Math.PI / 2;
+  par.rotation.z = THREE.MathUtils.degToRad(-58);
+  par.position.y = LEDGE_Y + 0.55;
+  ledge.add(par);
+
+  // support corbels under the slab
+  for (let i = -2; i <= 2; i++) {
+    const a = THREE.MathUtils.degToRad(i * 24);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 1.2), stoneDark);
+    b.position.set(Math.cos(a) * 3.2, LEDGE_Y - 0.55, Math.sin(a) * 3.2);
+    b.rotation.y = -a;
+    ledge.add(b);
+  }
+}
+
+/* ---------- niche with the Hapy figure and the tablet ---------- */
+const niche = new THREE.Group();
+niche.position.set(-6.0, 0, 6.15);   // far side of the ledge, out of the start sightline
+scene.add(niche);
+const tabletCanvas = document.createElement('canvas');
+tabletCanvas.width = 512; tabletCanvas.height = 340;
+const tabletTex = new THREE.CanvasTexture(tabletCanvas);
+tabletTex.colorSpace = THREE.SRGBColorSpace;
+let glyphs = [];
+function drawTablet() {
+  const x = tabletCanvas.getContext('2d');
+  x.fillStyle = '#2a2318'; x.fillRect(0, 0, 512, 340);
+  x.strokeStyle = '#7a6338'; x.lineWidth = 3; x.strokeRect(12, 12, 488, 316);
+  x.fillStyle = '#c9a05a'; x.font = '20px Georgia'; x.textAlign = 'center';
+  x.fillText('THE YEAR OF THE FLOOD', 256, 48);
+  // three carved slots
+  for (let i = 0; i < 3; i++) {
+    const cx = 128 + i * 128, cy = 175;
+    x.strokeStyle = '#6d5a34'; x.lineWidth = 2;
+    x.strokeRect(cx - 42, cy - 42, 84, 84);
+    const g = glyphs[i];
+    if (g) {
+      x.strokeStyle = g === 'open' ? '#7fd3c8' : '#f0b06a';
+      x.lineWidth = 5; x.beginPath();
+      if (g === 'open') {           // water leaving: three descending strokes
+        for (let k = 0; k < 3; k++) { x.moveTo(cx - 24, cy - 20 + k * 16); x.lineTo(cx + 24, cy - 12 + k * 16); }
+      } else {                       // held: a closed bowl
+        x.moveTo(cx - 26, cy - 16); x.lineTo(cx - 26, cy + 10);
+        x.quadraticCurveTo(cx, cy + 30, cx + 26, cy + 10); x.lineTo(cx + 26, cy - 16);
+        x.moveTo(cx - 26, cy - 16); x.lineTo(cx + 26, cy - 16);
+      }
+      x.stroke();
+    }
+    x.fillStyle = '#8f7748'; x.font = '14px Georgia';
+    x.fillText(`${MARKS[i]}`, cx, cy + 62);
+  }
+  tabletTex.needsUpdate = true;
+}
+drawTablet();
+{
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 1.46),
+    new THREE.MeshStandardMaterial({ map: tabletTex, emissive: 0xffffff, emissiveMap: tabletTex, emissiveIntensity: 0.85, roughness: 0.85, metalness: 0.05 })
+  );
+  panel.position.set(4.0, LEDGE_Y + 1.55, -1.85);
+  panel.rotation.y = Math.PI * 0.52;
+  niche.add(panel);
+
+  // niche recess
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.7, 0.28), stoneDark);
+  recess.position.set(4.0, LEDGE_Y + 1.5, -1.95);
+  recess.rotation.y = Math.PI * 0.52;
+  niche.add(recess);
+  const nicheLight = new THREE.PointLight(0xffc07a, 26, 9, 1.8);
+  nicheLight.position.set(4.2, LEDGE_Y + 2.5, -1.0);
+  niche.add(nicheLight);
+}
+
+/* placeholder Hapy figure, replaced by the Meshy model when present */
+let hapy = new THREE.Group();
+{
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 4, 8), goldMat);
+  body.position.y = 0.95; hapy.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), goldMat);
+  head.position.y = 1.66; hapy.add(head);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.22, 8), stoneMat);
+  base.position.y = 0.11; hapy.add(base);
+  hapy.position.set(-5.2, LEDGE_Y + 0.4, -0.4);
+  hapy.rotation.y = Math.PI / 2;
+  scene.add(hapy);
+}
+
+/* ---------- the sluice gate and lever ---------- */
+const lever = new THREE.Group();
+lever.position.set(4.1, LEDGE_Y, 1.9);
+scene.add(lever);
+let leverArm;
+{
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.25, 0.34), stoneDark);
+  frame.position.y = 0.62; lever.add(frame);
+  const pivot = new THREE.Group();
+  pivot.position.y = 1.18;
+  leverArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.15, 8), woodMat);
+  leverArm.position.y = 0.5;
+  pivot.add(leverArm);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), bronzeMat);
+  knob.position.y = 1.08; pivot.add(knob);
+  lever.add(pivot);
+  lever.userData.pivot = pivot;
+  lever.userData.angle = -0.42;
+  pivot.rotation.z = lever.userData.angle;
+}
+
+/* ---------- the water ---------- */
+const waterGeo = new THREE.CircleGeometry(SHAFT_R * 0.99, 64);
+const waterMat = new THREE.ShaderMaterial({
+  transparent: true,
+  uniforms: {
+    uTime: { value: 0 },
+    uLevel: { value: START_WATER },
+    uWarm: { value: 0.0 },
+    uDeep: { value: new THREE.Color(0x0a2a30) },
+    uShallow: { value: new THREE.Color(0x3f9c94) }
+  },
+  vertexShader: `
+    varying vec2 vUv; varying vec3 vPos;
+    void main(){ vUv = uv; vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    uniform float uTime; uniform float uWarm; uniform vec3 uDeep; uniform vec3 uShallow;
+    varying vec2 vUv; varying vec3 vPos;
+    float wave(vec2 p, float t){
+      return sin(p.x*3.1 + t*1.1)*0.5 + sin(p.y*4.3 - t*1.37)*0.35 + sin((p.x+p.y)*7.0 + t*2.1)*0.18;
+    }
+    void main(){
+      vec2 p = vPos.xy;
+      float w = wave(p*0.5, uTime);
+      float ripple = smoothstep(0.55, 1.0, w*0.5+0.5);
+      float edge = smoothstep(4.2, 5.3, length(p));
+      vec3 col = mix(uDeep, uShallow, ripple*0.55 + edge*0.25);
+      col += vec3(0.55,0.42,0.22) * smoothstep(0.7,1.0,ripple) * (0.35 + uWarm*0.5);
+      float a = 0.82 + ripple*0.12;
+      gl_FragColor = vec4(col, a);
+    }
+  `,
+  side: THREE.DoubleSide
+});
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI / 2;
+water.position.y = START_WATER;
+scene.add(water);
+
+/* ---------- light shaft and dust ---------- */
+{
+  const g = new THREE.CylinderGeometry(0.9, 5.2, SHAFT_TOP, 24, 1, true);
+  const m = new THREE.MeshBasicMaterial({
+    color: 0xffd9a0, transparent: true, opacity: 0.055, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const cone = new THREE.Mesh(g, m);
+  cone.position.y = SHAFT_TOP / 2;
+  scene.add(cone);
+}
+const dust = (() => {
+  const n = 420, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * SHAFT_R * 0.92;
+    pos[i * 3] = Math.cos(a) * r;
+    pos[i * 3 + 1] = Math.random() * SHAFT_TOP;
+    pos[i * 3 + 2] = Math.sin(a) * r;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ color: 0xffdca8, size: 0.045, transparent: true, opacity: 0.5, depthWrite: false });
+  const p = new THREE.Points(g, m);
+  scene.add(p);
+  return p;
+})();
+
+/* ---------- the opening and the fields above ---------- */
+const fields = new THREE.Group();
+scene.add(fields);
+let fieldMat;
+{
+  const sky = new THREE.Mesh(
+    new THREE.CircleGeometry(4.4, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffe9c4, side: THREE.DoubleSide })
+  );
+  sky.position.y = SHAFT_TOP + 0.2;
+  sky.rotation.x = Math.PI / 2;
+  fields.add(sky);
+
+  fieldMat = new THREE.MeshStandardMaterial({ color: 0x6f7d3a, roughness: 0.95 });
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), fieldMat);
+  plane.position.y = SHAFT_TOP - 0.6;
+  plane.rotation.x = -Math.PI / 2;
+  fields.add(plane);
+  fields.visible = false;
+}
+
+/* ---------- Meshy models, swapped in when present ---------- */
+const loader = new GLTFLoader();
+function loadModel(url, onDone) {
+  loader.load(url, (gltf) => {
+    const obj = gltf.scene;
+    obj.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    onDone(obj);
+  }, undefined, () => { /* keep the placeholder */ });
+}
+loadModel('./assets/column.glb', (obj) => {
+  const stone = new THREE.MeshStandardMaterial({ color: 0x9c8763, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+  obj.traverse((o) => { if (o.isMesh) {
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.material = stone; o.castShadow = true; o.receiveShadow = true;
+  } });
+  column.traverse((o) => { if (o.isMesh) o.visible = false; });
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 9.8 / (size.y || 1);
+  obj.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= b2.min.y;
+  column.add(obj);
+
+  /* graduation bands incised into the shaft itself: the exported mesh is smooth,
+     so the cubit reading has to come from geometry that hugs the stone */
+  obj.updateMatrixWorld(true);
+  const samples = [];
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 2) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      samples.push([v.y - column.position.y, Math.hypot(v.x, v.z)]);
+    }
+  });
+  const radiusAt = (y) => {
+    let best = 0;
+    for (const [sy, sr] of samples) if (Math.abs(sy - y) < 0.16 && sr > best) best = sr;
+    return best || 1.3;
+  };
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x231c12, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+  const goldInk = new THREE.MeshStandardMaterial({ color: 0xc9a05a, roughness: 0.45, metalness: 0.6, emissive: 0x3a2606, emissiveIntensity: 0.55, side: THREE.DoubleSide });
+  const topY = b2.max.y - b2.min.y - 0.1;
+  const numeralTex = (n) => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    g.fillStyle = 'rgba(14,10,5,0.0)'; g.fillRect(0, 0, 128, 128);
+    g.font = 'bold 74px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#e8cf98'; g.fillText(String(n), 64, 68);
+    const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  };
+  for (let c = 1; c <= 18; c++) {
+    const y = c * CUBIT;
+    if (y > topY) break;
+    const major = MARKS.includes(c);
+    const r = radiusAt(y) + 0.012;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r, r, major ? 0.075 : 0.032, 8, 1, true), major ? goldInk : inkMat);
+    band.position.y = y;
+    column.add(band);
+    if (major || c % 2 === 0) {
+      const num = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34),
+        new THREE.MeshBasicMaterial({ map: numeralTex(c), transparent: true, depthWrite: false }));
+      num.position.set(Math.cos(0.0) * (r + 0.02), y + 0.16, Math.sin(0.0) * (r + 0.02));
+      num.rotation.y = Math.PI / 2;
+      column.add(num);
+    }
+  }
+});
+loadModel('./assets/hapy.glb', (obj) => {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 1.7 / (size.y || 1);
+  obj.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= b2.min.y;
+  obj.position.x = hapy.position.x;
+  obj.position.z = hapy.position.z;
+  obj.rotation.y = hapy.rotation.y;
+  scene.remove(hapy);
+  scene.add(obj);
+  hapy = obj;
+});
+loadModel('./assets/gate.glb', (obj) => {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 1.5 / (size.y || 1);
+  obj.scale.setScalar(s);
+  obj.position.set(4.1, LEDGE_Y, 1.9);
+  scene.add(obj);
+});
+loadModel('./assets/corbel.glb', (obj) => {
+  // repeat the carved corbel around the shaft instead of the box rings
+  shaft.children.filter(c => c.type === 'Group').forEach(c => shaft.remove(c));
+  for (let y = 1.4; y < SHAFT_TOP - 1; y += 2.2) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const m = obj.clone();
+      const box = new THREE.Box3().setFromObject(m);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 1.2 / (size.x || 1);
+      m.scale.setScalar(s);
+      m.position.set(Math.cos(a) * (SHAFT_R - 0.3), y, Math.sin(a) * (SHAFT_R - 0.3));
+      m.rotation.y = -a + Math.PI / 2;
+      shaft.add(m);
+    }
+  }
+});
+
+/* ---------- player controls ---------- */
+const state = {
+  running: false, over: false,
+  level: START_WATER,          // metres
+  phase: 'rise',               // rise | decide | peak | end
+  decisions: [],               // 'open' | 'hold'
+  thresholdIndex: 0,
+  promptTimer: 0,
+  yaw: Math.PI / 2, pitch: -0.12,
+  pos: new THREE.Vector3(5.8, 0, 0)
+};
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  if (e.code === 'KeyE') operate('open');
+  if (e.code === 'KeyQ') operate('hold');
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  state.yaw -= (e.clientX - lastX) * 0.0035;
+  state.pitch = THREE.MathUtils.clamp(state.pitch - (e.clientY - lastY) * 0.0032, -1.1, 1.0);
+  lastX = e.clientX; lastY = e.clientY;
+});
+
+function movePlayer(dt) {
+  const speed = keys.has('ShiftLeft') ? 3.4 : 1.9;
+  let f = 0, s = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
+  if (!f && !s) return;
+  const dir = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
+  const right = new THREE.Vector3(dir.z, 0, -dir.x);
+  const next = state.pos.clone().addScaledVector(dir, -f * speed * dt).addScaledVector(right, s * speed * dt);
+  const r = Math.hypot(next.x, next.z);
+  const ang = Math.atan2(next.z, next.x);
+  const lim = THREE.MathUtils.degToRad(52);
+  const clampedAng = THREE.MathUtils.clamp(ang, -lim, lim);
+  const clampedR = THREE.MathUtils.clamp(r, 3.4, SHAFT_R - 0.5);
+  state.pos.set(Math.cos(clampedAng) * clampedR, 0, Math.sin(clampedAng) * clampedR);
+}
+
+/* ---------- interaction ---------- */
+const promptEl = document.getElementById('prompt');
+const actionsEl = document.getElementById('actions');
+function operate(kind) {
+  if (!state.running || state.phase !== 'decide') return;
+  state.decisions.push(kind);
+  glyphs.push(kind);
+  drawTablet();
+  if (kind === 'open') {
+    state.level = Math.max(START_WATER, state.level - 0.75);
+    lever.userData.angle = 0.45;
+    promptEl.innerHTML = 'The sluice lifts. Water rushes out toward the fields.';
+  } else {
+    state.level += 0.35;
+    lever.userData.angle = -0.62;
+    promptEl.innerHTML = 'You hold the gate shut. The column climbs.';
+  }
+  state.phase = 'rise';
+  state.thresholdIndex++;
+  setTimeout(() => { if (state.phase === 'rise') promptEl.classList.remove('on'); }, 2200);
+}
+
+document.getElementById('bOpen').addEventListener('click', () => operate('open'));
+document.getElementById('bHold').addEventListener('click', () => operate('hold'));
+
+/* ---------- HUD ---------- */
+const fillEl = document.getElementById('fill');
+const cubitsEl = document.getElementById('cubits');
+function updateHud() {
+  const cubits = state.level / CUBIT;
+  fillEl.style.height = Math.min(100, (state.level / 9.2) * 100) + '%';
+  cubitsEl.innerHTML = Math.max(0, Math.round(cubits)) + '<small>cubits</small>';
+}
+
+/* ---------- ending ---------- */
+const endEl = document.getElementById('end');
+function finish() {
+  state.over = true;
+  state.phase = 'end';
+  const holds = state.decisions.filter(d => d === 'hold').length;
+  const opens = state.decisions.filter(d => d === 'open').length;
+  const drowned = state.level / CUBIT > 16.2 || holds >= 2;
+  fields.visible = true;
+  fieldMat.color.set(drowned ? 0x35564a : (opens >= 2 ? 0x8f8a3c : 0x6f7d3a));
+  waterMat.uniforms.uWarm.value = drowned ? 0 : 1;
+  const title = drowned ? 'The water took the gallery' : (opens >= 2 ? 'A cautious year, a full granary' : 'A rich year, and a river that behaved');
+  const body = drowned
+    ? 'You held the flood too long. The Nile climbed past sixteen cubits, spilled over the ledge and filled the shrine. The tablet records a year the river would not be argued with.'
+    : (opens >= 2
+      ? 'You let the flood go early and often. The river stayed inside its banks, the fields came up green, and the temple recorded a careful hand on the sluice.'
+      : 'You held the water and the river rose to meet the mark without breaking it. The harvest was the best in a generation, and the tablet says so.');
+  document.getElementById('endTitle').textContent = title;
+  document.getElementById('endBody').textContent = body;
+  document.getElementById('endStats').textContent =
+    `${Math.round(state.level / CUBIT)} cubits · ${opens} opened · ${holds} held`;
+  endEl.style.display = 'flex';
+  // lift out of the shaft
+  liftT = 0; lifting = true;
+}
+let liftT = 0, lifting = false;
+
+document.getElementById('again').addEventListener('click', () => {
+  endEl.style.display = 'none';
+  reset();
+  state.running = true;
+});
+
+/* ---------- reset / start ---------- */
+function reset() {
+  state.level = START_WATER;
+  state.phase = 'rise';
+  state.decisions = [];
+  state.thresholdIndex = 0;
+  state.over = false;
+  glyphs = [];
+  drawTablet();
+  fields.visible = false;
+  lifting = false; liftT = 0;
+  waterMat.uniforms.uWarm.value = 0;
+  rig.position.set(5.8, LEDGE_Y + 1.62, 0);
+  state.pos.set(5.8, 0, 0);
+  promptEl.classList.remove('on');
+  actionsEl.classList.remove('on');
+  document.getElementById('hud').classList.add('on');
+  updateHud();
+}
+function begin() {
+  document.getElementById('start').style.opacity = '0';
+  setTimeout(() => document.getElementById('start').style.display = 'none', 900);
+  reset();
+  state.running = true;
+  promptEl.innerHTML = 'The flood is rising. Watch the column.';
+  promptEl.classList.add('on');
+  setTimeout(() => promptEl.classList.remove('on'), 4200);
+}
+document.getElementById('begin').addEventListener('click', begin);
+
+/* ---------- VR ---------- */
+let vrControllers = [];
+try {
+  const vrWrap = document.getElementById('vrwrap');
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+      if (ok) { vrWrap.appendChild(VRButton.createButton(renderer)); }
+      else { vrWrap.innerHTML = '<span class="desk">desktop view · drag to look · WASD to move</span>'; }
+    }).catch(() => { vrWrap.innerHTML = '<span class="desk">desktop view · drag to look · WASD to move</span>'; });
+  } else {
+    vrWrap.innerHTML = '<span class="desk">desktop view · drag to look · WASD to move</span>';
+  }
+  for (let i = 0; i < 2; i++) {
+    const c = renderer.xr.getController(i);
+    c.addEventListener('selectstart', () => {
+      const d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion()));
+      const toLever = lever.getWorldPosition(new THREE.Vector3()).sub(c.getWorldPosition(new THREE.Vector3()));
+      if (toLever.length() < 4.5 && d.angleTo(toLever) < 0.6) operate('open');
+    });
+    rig.add(c);
+    vrControllers.push(c);
+  }
+} catch (e) { /* no XR here, desktop fallback still runs */ }
+
+/* ---------- loop ---------- */
+const clock = new THREE.Clock();
+let elapsed = 0;
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  waterMat.uniforms.uTime.value = elapsed;
+
+  if (state.running && !state.over) {
+    if (state.phase === 'rise') {
+      state.level += RISING * dt;
+      const nextMark = MARKS[state.thresholdIndex];
+      if (nextMark && state.level / CUBIT >= nextMark) {
+        state.phase = 'decide';
+        state.promptTimer = 9;
+        promptEl.innerHTML = `The water reaches <b>${nextMark} cubits</b>. Open the sluice, or hold?`;
+        promptEl.classList.add('on');
+        actionsEl.classList.add('on');
+      }
+      if (state.level / CUBIT > 18.4) finish();
+    } else if (state.phase === 'decide') {
+      state.promptTimer -= dt;
+      state.level += RISING * 0.25 * dt;
+      if (state.promptTimer <= 0) {          // hesitation counts as holding
+        operate('hold');
+      }
+    }
+    if (state.thresholdIndex >= MARKS.length && state.phase === 'rise' && state.level / CUBIT > 16.9) finish();
+  }
+
+  // lever easing
+  if (lever.userData.pivot) {
+    const p = lever.userData.pivot;
+    p.rotation.z += (lever.userData.angle - p.rotation.z) * Math.min(1, dt * 6);
+  }
+
+  water.position.y = state.level;
+  waterGlow.position.y = state.level + 0.5;
+  waterMat.uniforms.uLevel.value = state.level;
+  if (state.running) updateHud();
+
+  // dust drift
+  const pos = dust.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let y = pos.getY(i) + dt * 0.14;
+    if (y > SHAFT_TOP) y = 0.4;
+    pos.setY(i, y);
+  }
+  pos.needsUpdate = true;
+
+  // player
+  if (!renderer.xr.isPresenting) {
+    movePlayer(dt);
+    rig.position.x += (state.pos.x - rig.position.x) * Math.min(1, dt * 7);
+    rig.position.z += (state.pos.z - rig.position.z) * Math.min(1, dt * 7);
+    rig.position.y = LEDGE_Y + 1.62;
+    camera.rotation.set(0, 0, 0);
+    rig.rotation.y = state.yaw;
+    camera.rotation.x = state.pitch;
+  }
+  if (lifting) {
+    liftT += dt;
+    rig.position.y += dt * (1.6 + liftT * 1.4);
+    state.yaw += dt * 0.16;
+    if (liftT > 6) lifting = false;
+  }
+
+  renderer.render(scene, camera);
+}
+window.__miz = { state, operate, finish, begin, reset, glyphs: () => glyphs,
+  probe: (nx, ny) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hits = rc.intersectObjects(scene.children, true).slice(0, 4);
+    return hits.map(h => ({
+      d: +h.distance.toFixed(2),
+      name: h.object.name || '(unnamed)',
+      geo: h.object.geometry && h.object.geometry.type,
+      pos: h.object.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)),
+      col: h.object.material && h.object.material.color ? '#' + h.object.material.color.getHexString() : null,
+      side: h.object.material && h.object.material.side
+    }));
+  } };
+renderer.setAnimationLoop(animate);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+document.getElementById('load').classList.add('on');
+setTimeout(() => document.getElementById('load').classList.remove('on'), 1600);
+</script>
+</body>
+</html>
