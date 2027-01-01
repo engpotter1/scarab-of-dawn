@@ -72,6 +72,8 @@ scene.background = new THREE.Color(0x080b0f);
 scene.fog = new THREE.FogExp2(0x080b0f, 0.028);
 
 const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 200);
+camera.fov = innerWidth/innerHeight < 1 ? 58 : 46;
+camera.updateProjectionMatrix();
 const target = new THREE.Vector3(0, 1.35, 0);
 let orbit = {radius: 13.5, angle: -0.35, height: 3.4};
 const camGoal = {radius: 8.2, angle: -0.35, height: 2.35};
@@ -215,6 +217,7 @@ el.addEventListener('wheel', e=>{
 
 addEventListener('resize', ()=>{
   camera.aspect = innerWidth/innerHeight;
+  camera.fov = camera.aspect < 1 ? 58 : 46;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
@@ -241,11 +244,12 @@ function tick(){
   orbit.angle += (camGoal.angle - orbit.angle) * Math.min(dt*4, 1);
 
   const bob = Math.sin(now*0.00035) * 0.18;
-  camera.position.set(
-    Math.sin(orbit.angle) * orbit.radius,
-    orbit.height + bob,
-    Math.cos(orbit.angle) * orbit.radius
-  );
+  // portrait screens need to stand further back so the whole courtyard fits
+  const aspect = innerWidth / innerHeight;
+  const fit = aspect < 1 ? Math.min(1.95, Math.pow(1/aspect, 0.8)) : 1;
+  const r = orbit.radius * fit;
+  const h = orbit.height * (0.72 + 0.28*fit) + bob;
+  camera.position.set(Math.sin(orbit.angle) * r, h, Math.cos(orbit.angle) * r);
   camera.lookAt(target);
 
   // breathing light
