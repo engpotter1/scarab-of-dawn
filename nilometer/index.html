@@ -345,7 +345,7 @@ let hapy = new THREE.Group();
   head.position.y = 1.66; hapy.add(head);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.22, 8), stoneMat);
   base.position.y = 0.11; hapy.add(base);
-  hapy.position.set(-5.2, LEDGE_Y + 0.4, -0.4);
+  hapy.position.set(-4.2, LEDGE_Y, 2.6);
   hapy.rotation.y = Math.PI / 2;
   scene.add(hapy);
 }
@@ -529,25 +529,36 @@ loadModel('./assets/column.glb', (obj) => {
   }
 });
 loadModel('./assets/hapy.glb', (obj) => {
+  const stoneH = new THREE.MeshStandardMaterial({ color: 0x8d7752, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide });
+  obj.traverse((o) => { if (o.isMesh) {
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.material = stoneH;
+  } });
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
-  const s = 1.7 / (size.y || 1);
+  const s = 2.2 / (size.y || 1);
   obj.scale.setScalar(s);
   const b2 = new THREE.Box3().setFromObject(obj);
-  obj.position.y -= b2.min.y;
-  obj.position.x = hapy.position.x;
-  obj.position.z = hapy.position.z;
+  const stand = hapy.getWorldPosition(new THREE.Vector3());
+  obj.position.set(stand.x, stand.y - b2.min.y, stand.z);
   obj.rotation.y = hapy.rotation.y;
   scene.remove(hapy);
   scene.add(obj);
   hapy = obj;
 });
 loadModel('./assets/gate.glb', (obj) => {
+  const stoneG = new THREE.MeshStandardMaterial({ color: 0x9a8a6c, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide });
+  obj.traverse((o) => { if (o.isMesh) {
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.material = stoneG;
+  } });
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
-  const s = 1.5 / (size.y || 1);
+  const s = 8.0 / (size.y || 1);
   obj.scale.setScalar(s);
-  obj.position.set(4.1, LEDGE_Y, 1.9);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.set(-4.29, FLOOR_Y - b2.min.y, -3.60);
+  obj.rotation.y = Math.atan2(4.29, 3.60);
   scene.add(obj);
 });
 loadModel('./assets/corbel.glb', (obj) => {
