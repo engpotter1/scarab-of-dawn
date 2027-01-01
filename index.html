@@ -488,7 +488,7 @@ ghost.visible = false;
 scene.add(ghost);
 
 let crestName = 'NATIONAL UNIVERSITY\nOF SADAT CITY';
-const TRAY_SCALE = 0.62;
+const TRAY_SCALE = 0.56;
 // five tiles: three across the top half, two across the bottom half. A tile is a
 // solid block of the crest, so it is readable on a phone and the whole crest
 // comes back when the five of them meet - nothing is cropped by a shape
@@ -656,7 +656,7 @@ function layoutTray() {
   // two rows, because five pieces of a crest are wide shapes: three over two
   const perRow = [3, 2];
   const gap = Math.min(visW * 0.34, EMBLEM_W * 0.40);
-  const rows = [0.18, 0.305];
+  const rows = [0.165, 0.285];
   let k = 0;
   for (let r = 0; r < perRow.length; r++) {
     const n = perRow[r];
