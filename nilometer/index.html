@@ -53,6 +53,20 @@
     font-size:11px;letter-spacing:.28em;text-transform:uppercase;cursor:pointer}
   #end button:hover{background:#f6e2b6;color:#120d06}
   #end .stats{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#8f7748;margin-bottom:22px}
+  #stick{position:fixed;left:20px;bottom:26px;width:120px;height:120px;border-radius:50%;z-index:7;
+    border:1px solid rgba(200,168,108,.45);background:rgba(10,14,18,.38);display:none;touch-action:none}
+  #stick.on{display:block}
+  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    background:rgba(240,220,178,.32);border:1px solid rgba(240,220,178,.65);pointer-events:none}
+  @media (pointer:coarse){
+    #hud{padding:16px 18px}
+    #bar{height:118px}
+    #cubits{font-size:22px}
+    #prompt{bottom:170px;font-size:15px;letter-spacing:.1em}
+    #actions{left:auto;right:14px;bottom:26px;flex-direction:column;align-items:stretch;gap:12px;padding:0}
+    .btn{padding:20px 18px;font-size:12px;min-width:158px;text-align:center}
+    #vrwrap{display:none}
+  }
   #vrwrap{position:fixed;left:18px;bottom:18px;z-index:8}
   #vrwrap .desk{font-size:9px;letter-spacing:.26em;text-transform:uppercase;color:#8f7748;opacity:.75}
   #vrwrap button{background:rgba(10,14,18,.7)!important;border:1px solid rgba(200,168,108,.55)!important;
@@ -79,6 +93,7 @@
   <div id="title">Mizan al-Nil<br><span style="color:#6d5a34">the flood gauge</span></div>
 </div>
 <div id="prompt"></div>
+<div id="stick"><div id="knob"></div></div>
 <div id="actions">
   <button class="btn" id="bOpen">Open the sluice</button>
   <button class="btn" id="bHold">Hold the water</button>
@@ -305,7 +320,7 @@ drawTablet();
 {
   const panel = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 1.46),
-    new THREE.MeshStandardMaterial({ map: tabletTex, emissive: 0xffffff, emissiveMap: tabletTex, emissiveIntensity: 0.85, roughness: 0.85, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ map: tabletTex, emissive: 0x8a7040, emissiveMap: tabletTex, emissiveIntensity: 0.5, roughness: 0.85, metalness: 0.05 })
   );
   panel.position.set(4.0, LEDGE_Y + 1.55, -1.85);
   panel.rotation.y = Math.PI * 0.52;
@@ -316,7 +331,7 @@ drawTablet();
   recess.position.set(4.0, LEDGE_Y + 1.5, -1.95);
   recess.rotation.y = Math.PI * 0.52;
   niche.add(recess);
-  const nicheLight = new THREE.PointLight(0xffc07a, 26, 9, 1.8);
+  const nicheLight = new THREE.PointLight(0xffc07a, 11, 8, 1.9);
   nicheLight.position.set(4.2, LEDGE_Y + 2.5, -1.0);
   niche.add(nicheLight);
 }
@@ -565,6 +580,29 @@ const state = {
   pos: new THREE.Vector3(5.8, 0, 0)
 };
 const keys = new Set();
+/* touch: a thumb stick for walking, big buttons for the decisions */
+const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
+const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+let stickVec = { x: 0, y: 0 }, stickId = null;
+if (coarse) {
+  stickEl.classList.add('on');
+  const keysEl = document.querySelector('#start .keys');
+  if (keysEl) keysEl.textContent = 'drag to look · stick to walk · tap a decision';
+}
+function stickMove(e) {
+  const r = stickEl.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const m = Math.min(1, Math.hypot(dx, dy) / (r.width / 2)), a = Math.atan2(dy, dx);
+  stickVec = { x: Math.cos(a) * m, y: Math.sin(a) * m };
+  const reach = r.width / 2 - 26;
+  knobEl.style.transform = `translate(${Math.cos(a) * m * reach}px, ${Math.sin(a) * m * reach}px)`;
+}
+stickEl.addEventListener('pointerdown', (e) => { stickId = e.pointerId; try { stickEl.setPointerCapture(e.pointerId); } catch (_) {} stickMove(e); });
+stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickMove(e); });
+const stickEnd = (e) => { if (stickId !== null && e.pointerId !== stickId) return; stickId = null; stickVec = { x: 0, y: 0 }; knobEl.style.transform = ''; };
+stickEl.addEventListener('pointerup', stickEnd);
+stickEl.addEventListener('pointercancel', stickEnd);
+
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyE') operate('open');
@@ -589,6 +627,7 @@ function movePlayer(dt) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
+  if (stickVec.x || stickVec.y) { f += -stickVec.y; s += stickVec.x; }
   if (!f && !s) return;
   const dir = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
   const right = new THREE.Vector3(dir.z, 0, -dir.x);
@@ -621,6 +660,10 @@ function operate(kind) {
   state.phase = 'rise';
   state.thresholdIndex++;
   setTimeout(() => { if (state.phase === 'rise') promptEl.classList.remove('on'); }, 2200);
+  // after the third mark the year is settled: let the water find its level, then judge it
+  if (state.thresholdIndex >= MARKS.length) {
+    setTimeout(() => { if (state.phase === 'rise' && !state.over) finish(); }, 2600);
+  }
 }
 
 document.getElementById('bOpen').addEventListener('click', () => operate('open'));
@@ -642,7 +685,7 @@ function finish() {
   state.phase = 'end';
   const holds = state.decisions.filter(d => d === 'hold').length;
   const opens = state.decisions.filter(d => d === 'open').length;
-  const drowned = state.level / CUBIT > 16.2 || holds >= 2;
+  const drowned = state.level / CUBIT > 16.2;
   fields.visible = true;
   fieldMat.color.set(drowned ? 0x35564a : (opens >= 2 ? 0x8f8a3c : 0x6f7d3a));
   waterMat.uniforms.uWarm.value = drowned ? 0 : 1;
