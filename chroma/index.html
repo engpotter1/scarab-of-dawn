@@ -1,0 +1,1336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23e8c07a'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scarab of Dawn</title>
+<style>
+  html,body{margin:0;height:100%;background:#04050a;overflow:hidden;
+    font-family:Georgia,'Times New Roman',serif;color:#f2ddb0;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .layer{position:fixed;inset:0;pointer-events:none}
+  #vignette{background:radial-gradient(ellipse at 50% 54%,rgba(0,0,0,0) 32%,rgba(0,0,0,.55) 72%,rgba(0,0,0,.92) 100%)}
+  #grain{opacity:.055;background-image:url(./assets/noise.png);background-repeat:repeat}
+
+  #hud{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 34px;
+    font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#c9a86a;opacity:0;transition:opacity .8s}
+  #prog{display:flex;align-items:center;gap:16px}
+  #count{font-size:12px;letter-spacing:.3em;color:#9a8049}
+  #pips{display:flex;gap:12px}
+  .pip{width:11px;height:11px;border:1px solid #8a7440;transform:rotate(45deg);transition:all .45s}
+  .pip.on{background:#f4cf83;border-color:#f4cf83;box-shadow:0 0 14px #f4cf83}
+  #hint{position:fixed;left:0;right:0;bottom:76px;text-align:center;font-size:15px;letter-spacing:.16em;
+    color:#d8c091;opacity:0;transition:opacity .6s;text-transform:uppercase}
+  #hint.aligned{color:#ffe6ad;text-shadow:0 0 18px rgba(255,214,140,.75)}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    background:radial-gradient(ellipse at 50% 60%,rgba(12,10,8,.72),rgba(4,5,10,.96));transition:opacity 1s;
+    padding:0 22px;box-sizing:border-box;text-align:center}
+  #start h1{font-size:clamp(24px,6.6vw,64px);letter-spacing:.16em;margin:0 0 10px;font-weight:400;
+    color:#f6e2b6;text-shadow:0 0 40px rgba(255,190,90,.35);max-width:100%;line-height:1.25}
+  #start .sub{font-size:11px;letter-spacing:.30em;color:#a98c52;margin-bottom:26px;text-transform:uppercase}
+  #start p{max-width:540px;text-align:center;line-height:1.7;color:#cdb894;font-size:14px;margin:0 0 26px}
+  #start button{pointer-events:auto;background:none;border:1px solid #b08d4d;color:#f6e2b6;
+    padding:14px 30px;font-family:inherit;font-size:12px;letter-spacing:.28em;text-transform:uppercase;cursor:pointer;
+    transition:all .35s}
+  #start button:hover{background:#f6e2b6;color:#120d06;box-shadow:0 0 34px rgba(255,205,120,.5)}
+  #start .uploadrow{margin-top:24px;display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:auto}
+  #crestpick{position:relative;display:inline-block;padding:11px 18px;max-width:82vw;border:1px solid rgba(176,141,77,.5);
+    color:#d8bd85;font-size:11px;letter-spacing:.3em;text-transform:uppercase;cursor:pointer;transition:all .3s}
+  #crestpick:hover{background:rgba(246,226,182,.08);color:#f6e2b6}
+  #crestpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  #crestnote{font-size:10px;letter-spacing:.10em;color:#7d6a45;text-transform:uppercase;text-align:center;
+    max-width:80vw;line-height:1.9}
+  #crestnote.on{color:#c9a86a}
+  #finale{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:3.2vh;align-items:center;
+    opacity:0;transition:opacity 2.2s;pointer-events:none}
+  #finale h2{font-size:clamp(22px,3.4vw,42px);letter-spacing:.28em;margin:0;font-weight:400;color:#ffeec4;
+    text-shadow:0 0 50px rgba(255,180,80,.6)}
+  #finale .scrim{position:absolute;left:0;right:0;bottom:0;height:46vh;pointer-events:none;
+    background:linear-gradient(to top, rgba(6,4,2,.92) 0%, rgba(6,4,2,.72) 40%, rgba(6,4,2,0) 100%)}
+  #finale h2, #finale .line, #finale .meta{position:relative}
+  #finale .line{width:0;height:1px;background:#e8c07a;margin:22px 0;transition:width 1.6s .4s}
+  #finale .meta{font-size:15px;letter-spacing:.4em;color:#dcc08a;text-transform:uppercase;text-align:center;line-height:2.4}
+  #lightwrap{position:fixed;left:50%;bottom:5.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
+    opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:5}
+  #lightwrap .lbl{font-size:10px;letter-spacing:.34em;color:#c8a86a;text-transform:uppercase;white-space:nowrap}
+  #lightbar{width:min(46vw,300px);height:3px;background:rgba(200,168,106,.22);overflow:hidden}
+  #lightfill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd9a0,#ffab4d);transition:width .25s}
+  @media (max-width:560px){
+    #lightwrap{bottom:44px;gap:10px}
+    #lightbar{width:52vw;height:4px}
+    #lightwrap .lbl{font-size:9px;letter-spacing:.28em;white-space:nowrap}
+    #hint{bottom:78px;font-size:13px}
+  }
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:6;mix-blend-mode:screen;
+    background:radial-gradient(ellipse at 50% 52%,rgba(255,226,170,.9),rgba(255,176,88,.25) 38%,rgba(255,150,60,0) 62%)}
+  #over{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;gap:18px;
+    background:rgba(4,3,2,.92);z-index:9;text-align:center;padding:0 8vw}
+  #over h2{margin:0;font-size:clamp(20px,4.2vw,34px);letter-spacing:.2em;font-weight:400;color:#f3d79a}
+  #over p{margin:0;color:#b79a63;font-size:13px;letter-spacing:.12em;line-height:1.9}
+  #over button{margin-top:8px;background:transparent;border:1px solid #a8853f;color:#f0d59b;padding:12px 26px;
+    font-family:inherit;font-size:12px;letter-spacing:.3em;text-transform:uppercase;cursor:pointer}
+  #over button:hover{background:rgba(200,160,90,.12)}
+  #loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.4em;
+    color:#6b5a35;text-transform:uppercase}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="layer" id="vignette"></div>
+<div class="layer" id="grain"></div>
+<div class="layer" id="hud">
+  <div>Scarab of Dawn</div>
+  <div id="prog"><span id="count">0 / 5</span><span id="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></span></div>
+</div>
+<div id="hint"></div>
+<div id="flash"></div>
+<div id="lightwrap"><span class="lbl">DAWN</span><div id="lightbar"><i id="lightfill"></i></div><span class="lbl" id="night">NIGHT 1</span></div>
+<div id="over">
+  <h2>THE SHRINE WENT DARK</h2>
+  <p id="score">The shadow reached the altar.</p>
+  <button id="again">Play again</button>
+</div>
+<div id="start">
+  <h1>SCARAB OF DAWN</h1>
+  <div class="sub">A shrine, in pieces</div>
+  <p>Five pieces of a broken crest have drifted back into the shrine. Drag each one up into the crest and let go. Set all five and the dawn comes.</p>
+  <button id="go">Enter the shrine</button>
+  <div class="uploadrow">
+    <label id="crestpick">Use your own university crest<input id="crestfile" type="file" accept="image/*"></label>
+    <div id="crestnote">Pick a crest image and the same puzzle is built from it</div>
+  </div>
+</div>
+<div id="finale">
+  <div class="scrim"></div>
+  <h2>SCARAB OF DAWN</h2>
+  <div class="line"></div>
+  <div class="meta"><span id="finalecrest">SCARAB OF DAWN</span><br>Z-Axis Awards 2027 &middot; Gaming</div>
+</div>
+<div id="loading">loading the shrine</div>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+
+const CAPTURE = new URLSearchParams(location.search).has('capture');
+
+/* ---------------------------------------------------------------- renderer */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !CAPTURE, preserveDrawingBuffer: true });
+renderer.setPixelRatio(CAPTURE ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = CAPTURE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04050a);
+scene.fog = new THREE.FogExp2(0x070810, 0.045);
+
+const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+const camBase = new THREE.Vector3(0, 3.15, 7.6);
+let viewK = 1;
+let nearZ = 2.45;          // where the push-in ends, set in resize() for the screen
+const CREST_FRAC = 0.72;   // how much of the screen width the crest takes when settled
+const camTarget = new THREE.Vector3(0, 1.3, 0);
+camera.position.copy(camBase);
+camera.lookAt(camTarget);
+
+/* ---------------------------------------------------------------- textures */
+function canvasTex(draw, size = 512) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d');
+  draw(ctx, size);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+const sandTex = canvasTex((ctx, s) => {
+  ctx.fillStyle = '#6d5a3c'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 26000; i++) {
+    const x = Math.random() * s, y = Math.random() * s;
+    const v = Math.random();
+    ctx.fillStyle = v > .55 ? 'rgba(150,128,90,.30)' : 'rgba(52,41,26,.32)';
+    ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  ctx.strokeStyle = 'rgba(40,32,20,.22)'; ctx.lineWidth = 2;
+  for (let y = 0; y < s; y += 14) {
+    ctx.beginPath();
+    for (let x = 0; x <= s; x += 16) ctx.lineTo(x, y + Math.sin(x * .035 + y) * 5);
+    ctx.stroke();
+  }
+});
+sandTex.repeat.set(9, 9);
+
+const stoneTex = canvasTex((ctx, s) => {
+  ctx.fillStyle = '#a99674'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 14000; i++) {
+    const x = Math.random() * s, y = Math.random() * s, v = Math.random();
+    ctx.fillStyle = v > .5 ? 'rgba(214,199,168,.22)' : 'rgba(84,70,48,.24)';
+    ctx.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  ctx.strokeStyle = 'rgba(60,48,30,.30)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 26; i++) {
+    ctx.beginPath();
+    let x = Math.random() * s, y = Math.random() * s;
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (Math.random() - .5) * 90; y += (Math.random() - .5) * 90; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+});
+stoneTex.repeat.set(2, 2);
+
+const wallTex = canvasTex((ctx, s) => {
+  ctx.fillStyle = '#5c4d36'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 16000; i++) {
+    const x = Math.random() * s, y = Math.random() * s, v = Math.random();
+    ctx.fillStyle = v > .5 ? 'rgba(130,112,82,.16)' : 'rgba(30,24,15,.20)';
+    ctx.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  // carved bands of abstract marks
+  ctx.strokeStyle = 'rgba(18,14,8,.55)'; ctx.lineWidth = 2.2;
+  for (let col = 0; col < 6; col++) {
+    const cx = 34 + col * (s / 6);
+    ctx.beginPath(); ctx.moveTo(cx - 12, 0); ctx.lineTo(cx - 12, s); ctx.stroke();
+    for (let row = 0; row < 9; row++) {
+      const y = 26 + row * (s / 9.5);
+      const w = 14 + Math.random() * 12, h = 12 + Math.random() * 12;
+      ctx.beginPath();
+      const kind = (col + row) % 4;
+      if (kind === 0) { ctx.rect(cx - w / 2, y, w, h); }
+      else if (kind === 1) { ctx.arc(cx, y + h / 2, w / 2, 0, Math.PI * 2); }
+      else if (kind === 2) { ctx.moveTo(cx - w / 2, y + h); ctx.lineTo(cx, y); ctx.lineTo(cx + w / 2, y + h); }
+      else { ctx.moveTo(cx - w / 2, y + h / 2); ctx.lineTo(cx + w / 2, y + h / 2); ctx.moveTo(cx, y); ctx.lineTo(cx, y + h); }
+      ctx.stroke();
+    }
+  }
+});
+wallTex.repeat.set(3, 2);
+
+/* ------------------------------------------------------------------ lights */
+const hemi = new THREE.HemisphereLight(0x3d4a68, 0x2b2011, 1.25);
+scene.add(hemi);
+
+const ambient = new THREE.AmbientLight(0x453725, 1.3);
+scene.add(ambient);
+
+const altarLight = new THREE.PointLight(0xffb257, 9, 14, 2);
+altarLight.position.set(0, 1.85, 0.9);
+altarLight.castShadow = true;
+altarLight.shadow.mapSize.set(512, 512);
+altarLight.castShadow = !CAPTURE;
+altarLight.shadow.bias = -0.0015;
+scene.add(altarLight);
+
+const keyLight = new THREE.SpotLight(0xffe0b0, 15, 24, 0.85, 0.9, 1.4);
+keyLight.position.set(1.4, 7.4, 3.2);
+keyLight.target.position.set(0, 1, 0);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(768, 768);
+keyLight.shadow.bias = -0.0012;
+scene.add(keyLight, keyLight.target);
+
+const rimLight = new THREE.PointLight(0x4a7bc4, 7, 18, 2);
+rimLight.position.set(-4.2, 3.4, -4.2);
+scene.add(rimLight);
+
+const fillLight = new THREE.PointLight(0xff9d4d, 4.5, 11, 2);
+fillLight.position.set(0, 0.55, 3.2);
+scene.add(fillLight);
+
+const wallLight = new THREE.PointLight(0xffa060, 13, 18, 2);
+wallLight.position.set(0, 2.0, -3.6);
+scene.add(wallLight);
+
+const dawnLight = new THREE.PointLight(0xffd9a0, 0, 30, 1.6);
+const relicLight = new THREE.PointLight(0xffe3b0, 0, 9, 2);
+const fragLight = new THREE.PointLight(0xffd9a8, 2.6, 6, 2);
+dawnLight.position.set(0, 2.2, -1.5);
+relicLight.position.set(0.4, 2.35, 3.1);
+scene.add(relicLight);
+fragLight.position.set(0, 2.5, 1.1);
+scene.add(fragLight);
+scene.add(dawnLight);
+
+/* ------------------------------------------------------------------- world */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60, 1, 1),
+  new THREE.MeshStandardMaterial({ map: sandTex, color: 0x9d8a68, roughness: 1, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xc0ad8b, roughness: 0.92, metalness: 0.04 });
+const darkStoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x7d6d52, roughness: 0.96, metalness: 0.02 });
+
+// back wall
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x9a8768, roughness: 0.95, metalness: 0.02 });
+const wall = new THREE.Mesh(new THREE.BoxGeometry(26, 13, 0.7), wallMat);
+wall.position.set(0, 5.2, -6.2);
+wall.receiveShadow = true;
+scene.add(wall);
+
+// carved arch on the wall
+const archOuter = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.24, 10, 48, Math.PI), stoneMat);
+archOuter.position.set(0, 3.3, -5.75);
+scene.add(archOuter);
+const archInner = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.13, 8, 40, Math.PI), stoneMat);
+archInner.position.set(0, 3.3, -5.7);
+scene.add(archInner);
+const lintelL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), stoneMat);
+lintelL.position.set(-2.5, 1.6, -5.75);
+scene.add(lintelL);
+const lintelR = lintelL.clone(); lintelR.position.x = 2.5; scene.add(lintelR);
+
+// the scarab relief inside the arch, dark until the relic wakes
+const relief = new THREE.Mesh(
+  new THREE.CircleGeometry(1.52, 44),
+  new THREE.MeshStandardMaterial({ color: 0x6d5c40, emissive: 0x000000, roughness: 0.9 })
+);
+relief.position.set(0, 3.3, -5.68);
+scene.add(relief);
+
+// pillars
+function pillar(x, z) {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 7, 18, 1), stoneMat);
+  shaft.position.y = 3.5; shaft.castShadow = true; shaft.receiveShadow = true;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.42, 1.25), stoneMat);
+  cap.position.y = 7.1; cap.castShadow = true;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.4, 1.35), stoneMat);
+  foot.position.y = 0.2; foot.castShadow = true; foot.receiveShadow = true;
+  g.add(shaft, cap, foot);
+  g.position.set(x, 0, z);
+  return g;
+}
+scene.add(pillar(-3.9, -1.1), pillar(3.9, -1.1));
+
+// altar
+const altar = new THREE.Group();
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.86, 0.58, 4, 1), darkStoneMat);
+plinth.rotation.y = Math.PI / 4; plinth.position.y = 0.29;
+plinth.castShadow = true; plinth.receiveShadow = true;
+const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, 0.56, 4, 1), darkStoneMat);
+drum.rotation.y = Math.PI / 4; drum.position.y = 0.86;
+drum.castShadow = true; drum.receiveShadow = true;
+const slab = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.15, 0.96), stoneMat);
+slab.position.y = 1.19; slab.castShadow = true; slab.receiveShadow = true;
+altar.add(plinth, drum, slab);
+scene.add(altar);
+const SLAB_Y = 1.27;
+
+// sockets
+const SOCKET_ANGLES = [Math.PI * 0.5, Math.PI * 1.17, Math.PI * 1.83];
+const SOCKET_R = 0.27;
+const sockets = [];
+for (let i = 0; i < 3; i++) {
+  const a = SOCKET_ANGLES[i];
+  const g = new THREE.Group();
+  g.position.set(Math.cos(a) * SOCKET_R, SLAB_Y, Math.sin(a) * SOCKET_R * 0.8);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.19, 0.03, 10, 40),
+    new THREE.MeshStandardMaterial({ color: 0x6a5b3c, emissive: 0x000000, roughness: 0.6, metalness: 0.35 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+
+  const notch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.055, 0.02, 0.085),
+    new THREE.MeshStandardMaterial({ color: 0x2a2318, emissive: 0x000000, roughness: 0.7 })
+  );
+  notch.position.set(0, 0.016, -0.245);
+  g.add(notch);
+
+  scene.add(g);
+  sockets.push({ group: g, ring, notch, filled: false });
+}
+
+// dust
+const dustGeo = new THREE.BufferGeometry();
+const DUST = CAPTURE ? 420 : 900;
+const dustPos = new Float32Array(DUST * 3);
+for (let i = 0; i < DUST; i++) {
+  dustPos[i * 3] = (Math.random() - 0.5) * 16;
+  dustPos[i * 3 + 1] = Math.random() * 6.2;
+  dustPos[i * 3 + 2] = (Math.random() - 0.5) * 12 - 1;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+  color: 0xffd7a1, size: 0.028, transparent: true, opacity: 0.5,
+  depthWrite: false, blending: THREE.AdditiveBlending
+}));
+scene.add(dust);
+
+/* --------------------------------------------------------------- fragments */
+const loader = new GLTFLoader();
+const loadGLB = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+
+function fitToSize(obj, target) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const max = Math.max(size.x, size.y, size.z) || 1;
+  obj.scale.multiplyScalar(target / max);
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const c = box2.getCenter(new THREE.Vector3());
+  obj.position.sub(c);
+  const wrap = new THREE.Group();
+  wrap.add(obj);
+  return wrap;
+}
+
+function fallbackShard() {
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(0.26, 0);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0x8d7a58, roughness: 0.75, metalness: 0.15, flatShading: true,
+    emissive: 0x1a1206, emissiveIntensity: 1
+  }));
+  m.castShadow = true;
+  g.add(m);
+  return g;
+}
+
+// the three fragments are three real wedges cut from the Meshy scarab mesh
+function dressShard(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    if (o.geometry.index && !o.geometry.attributes.aInlay) addInlayAttribute(o.geometry);
+    o.material = basaltGoldMaterial();
+    o.material.color.setHex(0x6d5c43);
+    o.material.roughness = 0.62;
+    if (o.material.userData.shader) o.material.userData.shader.uniforms.uGold.value = 0.3;
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  return root;
+}
+
+/* the university crest, cut into five wedges that tile the whole image */
+const EMBLEM_W = 1.62;
+let EMBLEM_ASPECT = 1;            // height / width, follows an uploaded crest
+let EMBLEM_H = EMBLEM_W * EMBLEM_ASPECT;
+const EMBLEM_Y = SLAB_Y + 0.78;
+const crestTex0 = await new THREE.TextureLoader().loadAsync('./assets/crest_default.png');
+crestTex0.colorSpace = THREE.SRGBColorSpace;
+crestTex0.anisotropy = 4;
+
+// one texture and one aspect shared by every material that shows the crest, so a
+// crest uploaded on the start screen swaps into the puzzle and the finale at once
+const crestU = { uTex: { value: crestTex0 }, uAspect: { value: EMBLEM_ASPECT } };
+const crestBasicMats = [];                // plain map materials: finale halves, pin face
+
+const PIECES = 5;
+const TWO_PI = Math.PI * 2;
+
+// every piece is the same plane with a wedge cut in the shader, so the five of
+// them stacked rebuild the whole crest - no corners clipped off a circle
+const piecePlane = new THREE.PlaneGeometry(EMBLEM_W, EMBLEM_W, 1, 1);
+function crestMat(start, len, opt = {}) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: {
+      uTex: crestU.uTex, uAspect: crestU.uAspect,
+      uStart: { value: start }, uLen: { value: len },
+      uAlpha: { value: opt.alpha === undefined ? 1 : opt.alpha },
+      uGlow: { value: 0 },
+      uBright: { value: opt.bright === undefined ? 1 : opt.bright },
+      uWin: { value: opt.win || new THREE.Vector4(0, 0, 1, 1) },
+      uTile: { value: opt.win ? 1 : 0 },
+      uTint: { value: new THREE.Color(opt.tint === undefined ? 0x000000 : opt.tint) },
+      uTintAmt: { value: opt.tintAmt === undefined ? 0 : opt.tintAmt }
+    },
+    vertexShader: 'varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: [
+      'varying vec2 vUv; varying vec2 vP;',
+      'uniform sampler2D uTex; uniform float uStart, uLen, uAspect, uAlpha, uGlow, uTintAmt, uTile, uBright; uniform vec3 uTint; uniform vec4 uWin;',
+      'void main(){',
+      '  float a = 0.0;',
+      '  if (uTile > 0.5) {',
+      '    if (vUv.x < uWin.x || vUv.x > uWin.x + uWin.z || vUv.y < uWin.y || vUv.y > uWin.y + uWin.w) discard;',
+      '  } else {',
+      '  vec2 q = vec2(vP.x, vP.y / max(uAspect, 0.0001));',
+      '  float ang = atan(q.x, q.y); if (ang < 0.0) ang += 6.2831853;',
+      '  a = mod(ang - uStart, 6.2831853);',
+      '  if (a > uLen) discard;',
+      '  }',
+      '  vec4 c = texture2D(uTex, vUv);',
+      '  if (c.a < 0.08) discard;',
+      '  vec3 col = mix(c.rgb, uTint, uTintAmt) * uBright;',
+      '  if (uTile < 0.5) {',
+      '    float edge = min(a, uLen - a);',
+      '    col += uGlow * vec3(1.0,0.72,0.32) * (1.0 - smoothstep(0.0, 0.10, edge));',
+      '  } else {',
+      '    float e = min(min(vUv.x - uWin.x, uWin.x + uWin.z - vUv.x), min(vUv.y - uWin.y, uWin.y + uWin.w - vUv.y));',
+      '    col += uGlow * vec3(1.0,0.72,0.32) * (1.0 - smoothstep(0.0, 0.03, e));',
+      '  }',
+      '  gl_FragColor = vec4(col, c.a * uAlpha);',
+      '}'
+    ].join('\n')
+  });
+}
+
+// a faint whole-crest ghost marks the target, so a piece that is missing shows
+const ghost = new THREE.Mesh(piecePlane, crestMat(0, TWO_PI, { alpha: 0.34, tint: 0x4a3a1c, tintAmt: 0.5 }));
+ghost.scale.y = EMBLEM_ASPECT;
+ghost.position.set(0, EMBLEM_Y, -0.02);
+ghost.visible = false;
+scene.add(ghost);
+
+let crestName = 'SCARAB OF DAWN\nTHE KEEPER\u2019S MARK';
+const TRAY_SCALE = 0.56;
+// five tiles: three across the top half, two across the bottom half. A tile is a
+// solid block of the crest, so it is readable on a phone and the whole crest
+// comes back when the five of them meet - nothing is cropped by a shape
+const TILE_WINS = [
+  [0, 0.5, 1 / 3, 0.5], [1 / 3, 0.5, 1 / 3, 0.5], [2 / 3, 0.5, 1 / 3, 0.5],
+  [0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5]
+];
+const frags = [];
+for (let i = 0; i < PIECES; i++) {
+  const w = TILE_WINS[i];
+  const pivot = new THREE.Group();
+  const mesh = new THREE.Mesh(piecePlane, crestMat(0, TWO_PI, { win: new THREE.Vector4(w[0], w[1], w[2], w[3]), bright: 1.55 }));
+  mesh.scale.y = EMBLEM_ASPECT;
+  const cx = (w[0] + w[2] / 2 - 0.5) * EMBLEM_W;
+  const cy = (w[1] + w[3] / 2 - 0.5) * EMBLEM_W * EMBLEM_ASPECT;
+  mesh.position.set(-cx, -cy, 0);           // the pivot sits at the tile's centre
+  pivot.add(mesh);
+  pivot.position.set(0, EMBLEM_Y - 0.7, 1.35);
+  pivot.scale.setScalar(TRAY_SCALE);
+  pivot.visible = false;
+  scene.add(pivot);
+  frags.push({ pivot, mesh, cx, cy, home: pivot.position.clone(), state: 'idle', grow: TRAY_SCALE });
+}
+
+/* -------------------------------------------------------------------- burst */
+const BURST = CAPTURE ? 150 : 260;
+const burstGeo = new THREE.BufferGeometry();
+const burstPos = new Float32Array(BURST * 3);
+const burstVel = new Float32Array(BURST * 3);
+burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+const burstMat = new THREE.PointsMaterial({ color: 0xffdca0, size: 0.05, transparent: true, opacity: 0,
+  depthWrite: false, blending: THREE.AdditiveBlending });
+const burst = new THREE.Points(burstGeo, burstMat);
+scene.add(burst);
+let burstLife = 0;
+function spawnBurst(pos) {
+  for (let i = 0; i < BURST; i++) {
+    burstPos[i * 3] = pos.x + (Math.random() - 0.5) * 0.12;
+    burstPos[i * 3 + 1] = pos.y + (Math.random() - 0.5) * 0.12;
+    burstPos[i * 3 + 2] = pos.z + (Math.random() - 0.5) * 0.12;
+    const a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 1.5;
+    burstVel[i * 3] = Math.cos(a) * r * 0.55;
+    burstVel[i * 3 + 1] = 0.5 + Math.random() * 1.5;
+    burstVel[i * 3 + 2] = Math.sin(a) * r * 0.55;
+  }
+  burstGeo.attributes.position.needsUpdate = true;
+  burstLife = 1.15;
+  burstMat.opacity = 1;
+}
+
+/* -------------------------------------------------------------------- audio */
+let AC = null, droneGain = null;
+function initAudio() {
+  if (AC) return;
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter();
+  droneGain = AC.createGain();
+  o1.type = 'sine'; o1.frequency.value = 55;
+  o2.type = 'sine'; o2.frequency.value = 82.5;
+  lp.type = 'lowpass'; lp.frequency.value = 420;
+  droneGain.gain.value = 0.055;
+  o1.connect(lp); o2.connect(lp); lp.connect(droneGain); droneGain.connect(AC.destination);
+  o1.start(); o2.start();
+}
+function chime(freq = 880, dur = 1.4, gain = 0.14) {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, AC.currentTime);
+  g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0008, AC.currentTime + dur);
+  o.connect(g); g.connect(AC.destination);
+  o.start(); o.stop(AC.currentTime + dur + 0.05);
+}
+function thud() {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(160, AC.currentTime);
+  o.frequency.exponentialRampToValueAtTime(48, AC.currentTime + 0.35);
+  g.gain.setValueAtTime(0.11, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0008, AC.currentTime + 0.45);
+  o.connect(g); g.connect(AC.destination);
+  o.start(); o.stop(AC.currentTime + 0.5);
+}
+
+/* ------------------------------------------------------------------- state */
+const SHADOW_START = -3.6, SHADOW_LOSE = -0.7;
+let autoT = 0;
+const shadowMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { uTime: { value: 0 }, uEdge: { value: 0.35 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: [
+    'varying vec2 vUv; uniform float uTime; uniform float uEdge;',
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }',
+    'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
+    '  float a=hash(i), b=hash(i+vec2(1.0,0.0)), c=hash(i+vec2(0.0,1.0)), d=hash(i+vec2(1.0,1.0));',
+    '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }',
+    'void main(){',
+    '  float n = noise(vec2(vUv.x*11.0, vUv.y*7.0) + vec2(uTime*0.10, uTime*0.05));',
+    '  float n2 = noise(vec2(vUv.x*27.0, vUv.y*17.0) - vec2(uTime*0.06, 0.0));',
+    '  float e = uEdge + (n-0.5)*0.085 + (n2-0.5)*0.03;',
+    '  float a = 1.0 - smoothstep(e-0.055, e+0.020, vUv.y);',
+    '  a *= smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);',
+    '  vec3 col = mix(vec3(0.010,0.008,0.007), vec3(0.05,0.045,0.07), smoothstep(e, e+0.10, vUv.y)*0.5);',
+    '  gl_FragColor = vec4(col, a*0.995);',
+    '}'
+  ].join('\n')
+});
+const shadowWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), shadowMat);
+shadowWall.rotation.x = -Math.PI / 2;
+shadowWall.position.set(0, 0.06, -5);
+shadowWall.renderOrder = 3;
+scene.add(shadowWall);
+
+const state = {
+  phase: 'title',      // title | playing | finale | done
+  index: 0,            // which fragment is in play
+  dragging: false,
+  aligned: false,
+  elapsed: 0,
+  finaleT: 0,
+  scarab: null,
+  scarabRise: 0,
+  pending: 0,
+  shake: 0,
+  light: 1,
+  shadowZ: -3.6,
+  flash: 0,
+  zoom: 0,
+  stage: 0,
+  survived: 0,
+  night: 1
+};
+
+const ui = {
+  hud: document.getElementById('hud'),
+  hint: document.getElementById('hint'),
+  start: document.getElementById('start'),
+  finale: document.getElementById('finale'),
+  pips: Array.from(document.querySelectorAll('.pip')),
+  count: document.getElementById('count'),
+  loading: document.getElementById('loading'),
+  lightWrap: document.getElementById('lightwrap'),
+  flash: document.getElementById('flash'),
+  lightFill: document.getElementById('lightfill'),
+  over: document.getElementById('over'),
+  score: document.getElementById('score'),
+  again: document.getElementById('again'),
+  night: document.getElementById('night')
+};
+
+function setHint(text, aligned = false) {
+  ui.hint.textContent = text;
+  ui.hint.style.opacity = text ? 1 : 0;
+  ui.hint.classList.toggle('aligned', aligned);
+}
+
+// the tray is laid out from the settled camera framing, so the pieces sit in the
+// lower part of the screen and the drag up to the crest is a short, even pull
+function layoutTray() {
+  const d = Math.max(1.2, nearZ - 0.12);
+  const visH = 2 * d * Math.tan((camera.fov * Math.PI / 180) / 2);
+  const visW = visH * camera.aspect;
+  // two rows, because five pieces of a crest are wide shapes: three over two
+  const perRow = [3, 2];
+  const gap = Math.min(visW * 0.34, EMBLEM_W * 0.40);
+  const rows = [0.165, 0.285];
+  let k = 0;
+  for (let r = 0; r < perRow.length; r++) {
+    const n = perRow[r];
+    for (let c = 0; c < n; c++) {
+      const x = (c - (n - 1) / 2) * gap;
+      const p = new THREE.Vector3(x, EMBLEM_Y - visH * rows[r], 1.35);
+      frags[k].home.copy(p);
+      if (frags[k].state === 'active') frags[k].pivot.position.copy(p);
+      k++;
+    }
+  }
+}
+
+function beginFragment() {
+  ghost.visible = true;
+  layoutTray();
+  for (const f of frags) {
+    f.state = 'active';
+    f.pivot.visible = true;
+    f.pivot.position.copy(f.home);
+    f.grow = TRAY_SCALE;
+    f.pivot.scale.setScalar(TRAY_SCALE);
+  }
+  setHint('Drag each piece up into the crest');
+}
+
+function activeFrag() {
+  return nextPiece();
+}
+
+function rotateActive(delta) {}
+function isAligned(f) { return !!f; }
+
+function norm(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function isAlignedNear(f) { return !!f; }
+
+function placePiece(f) {
+  if (!f || f.state === 'locked') return;
+  f.state = 'locked';
+  f.pivot.position.set(f.cx, EMBLEM_Y + f.cy, 0.03);
+  f.grow = 1;
+  f.pivot.rotation.set(0, 0, 0);
+  spawnBurst(new THREE.Vector3(0, EMBLEM_Y, 0.08));
+  state.flash = 1;
+  state.shake = 0.45;
+  chime(660 + state.stage * 110, 1.4, 0.12);
+  state.stage += 1;
+  const pip = ui.pips[state.stage - 1];
+  if (pip) pip.classList.add('on');
+  ui.count.textContent = state.stage + ' / ' + PIECES;
+  state.light = Math.min(1, state.light + 0.16);
+  state.shadowZ = Math.max(-4.3, state.shadowZ - 0.55);
+  if (state.stage >= PIECES) {
+    setHint('The emblem is whole');
+    state.pending = 0.85;
+  } else {
+    setHint('Drag the pieces into the emblem');
+  }
+}
+
+function nextPiece() {
+  for (const f of frags) if (f.state === 'active') return f;
+  return null;
+}
+
+function attemptLock() {
+  const f = nextPiece();
+  if (f) placePiece(f);
+}
+
+/* ------------------------------------------------------------------ scarab */
+
+// Meshy 6 Lite exports position + index only, so every groove is a concavity we
+// can find from the mesh itself. Concave vertices become the gold inlay.
+function addInlayAttribute(geo) {
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
+  const idx = geo.index;
+  const n = pos.count;
+  const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), cnt = new Float32Array(n);
+  const pair = (a, b) => { sx[a] += pos.getX(b); sy[a] += pos.getY(b); sz[a] += pos.getZ(b); cnt[a]++; };
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+    pair(a, b); pair(a, c); pair(b, a); pair(b, c); pair(c, a); pair(c, b);
+  }
+  const out = new Float32Array(n);
+  const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < n; i++) {
+    if (!cnt[i]) continue;
+    const dx = sx[i] / cnt[i] - pos.getX(i);
+    const dy = sy[i] / cnt[i] - pos.getY(i);
+    const dz = sz[i] / cnt[i] - pos.getZ(i);
+    const len = Math.hypot(dx, dy, dz) || 1e-6;
+    // neighbours sitting in front of the tangent plane = a groove
+    const c = (dx * nrm.getX(i) + dy * nrm.getY(i) + dz * nrm.getZ(i)) / len;
+    out[i] = smooth(c, 0.26, 0.6);
+  }
+  geo.setAttribute('aInlay', new THREE.BufferAttribute(out, 1));
+}
+
+function basaltGoldMaterial() {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x38312a, roughness: 0.86, metalness: 0.06 });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGold = { value: 0 };
+    shader.vertexShader = 'attribute float aInlay;\nvarying float vInlay;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n\tvInlay = aInlay;');
+    shader.fragmentShader = 'varying float vInlay;\nuniform float uGold;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>',
+        '#include <color_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.44, 0.15), vInlay);')
+      .replace('#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n\troughnessFactor = mix(roughnessFactor, 0.3, vInlay);')
+      .replace('#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix(metalnessFactor, 0.92, vInlay);')
+      .replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vec3(1.0, 0.56, 0.20) * vInlay * uGold;');
+    mat.userData.shader = shader;
+  };
+  mat.customProgramCacheKey = () => 'basalt-gold';
+  return mat;
+}
+
+function certTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 680;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 512, 680);
+  g.addColorStop(0, '#f7e9c8'); g.addColorStop(1, '#e6cfa0');
+  x.fillStyle = g; x.fillRect(0, 0, 512, 680);
+  x.strokeStyle = '#a8853f'; x.lineWidth = 9; x.strokeRect(24, 24, 464, 632);
+  x.strokeStyle = '#c9a45c'; x.lineWidth = 2; x.strokeRect(42, 42, 428, 596);
+  x.textAlign = 'center';
+  x.fillStyle = '#4a3a1c'; x.font = '24px Georgia';
+  const lines = crestName.split('\n');
+  x.fillText(lines[0], 256, 120);
+  if (lines[1]) x.fillText(lines[1], 256, 152);
+  x.fillStyle = '#7a5a1e'; x.font = '42px Georgia';
+  x.fillText('CERTIFICATE', 256, 250);
+  x.fillStyle = '#5b451f'; x.font = '20px Georgia';
+  x.fillText('OF ACHIEVEMENT', 256, 288);
+  x.strokeStyle = '#a8853f'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(150, 320); x.lineTo(362, 320); x.stroke();
+  x.fillStyle = '#4a3a1c'; x.font = '26px Georgia';
+  x.fillText('SCARAB OF DAWN', 256, 384);
+  x.fillStyle = '#6b5326'; x.font = '17px Georgia';
+  x.fillText('A playable entry for the Chroma Awards', 256, 420);
+  x.fillText('Web-based games and experiences', 256, 446);
+  x.fillStyle = '#8a6a2c'; x.font = '15px Georgia';
+  x.fillText('THE SHRINE KEPT ITS LIGHT', 256, 520);
+  x.beginPath(); x.arc(256, 578, 44, 0, Math.PI * 2);
+  x.strokeStyle = '#b98f3c'; x.lineWidth = 3; x.stroke();
+  x.fillStyle = '#b98f3c'; x.font = 'bold 20px Georgia';
+  x.fillText('NUSC', 256, 585);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildScarab() {
+  const g = new THREE.Group();
+  // the emblem is hinged on its own centre seam: the two halves swing back from the middle
+  const leftPivot = new THREE.Group();
+  const rightPivot = new THREE.Group();
+  const halfGeo = (a0) => crestMat(a0, Math.PI);
+  const left = new THREE.Mesh(piecePlane, halfGeo(Math.PI));
+  left.scale.y = EMBLEM_ASPECT;
+  const right = new THREE.Mesh(piecePlane, halfGeo(0));
+  right.scale.y = EMBLEM_ASPECT;
+  leftPivot.add(left); rightPivot.add(right);
+  g.add(leftPivot, rightPivot);
+
+  // the seam: a flare of dawn light where the emblem breaks
+  const seamMat = new THREE.MeshBasicMaterial({ color: 0xffe0a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.1, EMBLEM_W * EMBLEM_ASPECT * 1.05), seamMat);
+  seam.position.set(0, 0, 0.03);
+  g.add(seam);
+
+  // the prize: a framed certificate
+  const certTex = certTexture();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 0.85, roughness: 0.3, emissive: 0x2a1c06, emissiveIntensity: 0.8, transparent: true, opacity: 0 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(EMBLEM_W * 0.62, EMBLEM_W * 0.62 * 1.3, 0.03), frameMat);
+  frame.position.set(0, 0.02, -0.06);
+  const certMat = new THREE.MeshStandardMaterial({ map: certTex, color: 0xd8c8a8, roughness: 0.9, metalness: 0.0, emissive: 0xffffff, emissiveMap: certTex, emissiveIntensity: 0.1, transparent: true, opacity: 0 });
+  const cert = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.06), certMat);
+  cert.position.set(0, 0.02, -0.042);
+  g.add(frame, cert);
+
+  // the pin: a gold disc with a rim and the emblem on its face
+  const pinMat = new THREE.MeshStandardMaterial({ color: 0xe8c37a, metalness: 0.95, roughness: 0.2, emissive: 0x3a2a10, emissiveIntensity: 1, transparent: true, opacity: 0 });
+  const pin = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.028, 48), pinMat);
+  disc.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.015, 14, 48), pinMat);
+  const pinFaceMat = new THREE.MeshBasicMaterial({ map: crestU.uTex.value, transparent: true, opacity: 0, alphaTest: 0.04 });
+  crestBasicMats.push(pinFaceMat);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.128, 40), pinFaceMat);
+  face.position.z = 0.021;
+  pin.add(disc, rim, face);
+  g.add(pin);
+
+  const certLight = new THREE.PointLight(0xffe0b0, 0, 6, 2);
+  certLight.position.set(-0.5, 0.5, 0.9);
+  g.add(certLight);
+
+  g.userData = { leftPivot, rightPivot, cert, frame, certMat, frameMat, pin, pinMat, pinFaceMat, seam, seamMat, certLight };
+  return g;
+}
+
+function startFinale() {
+  state.phase = 'finale';
+  state.finaleT = 0;
+  setHint('');
+  ui.lightWrap.style.opacity = '0';
+  ui.hud.style.opacity = '0';
+  thud();
+  chime(330, 2.4, 0.1);
+  state.scarab = buildScarab();
+  state.scarab.position.set(0, EMBLEM_Y, 0);
+  state.scarab.scale.setScalar(1);
+  scene.add(state.scarab);
+  for (const f of frags) f.pivot.visible = false;
+}
+
+/* ------------------------------------------------------------------- input */
+const ray = new THREE.Raycaster();
+const ndcV = new THREE.Vector2();
+const planeZ = new THREE.Plane();
+function pointerWorld(x, y, z) {
+  ndcV.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndcV, camera);
+  planeZ.set(new THREE.Vector3(0, 0, 1), -z);
+  const p = new THREE.Vector3();
+  return ray.ray.intersectPlane(planeZ, p) ? p : new THREE.Vector3();
+}
+
+// how big a piece is on screen right now, in pixels - the finger hit area is
+// built from this so a small piece is still easy to grab on a phone
+function pieceRadiusPx(f) {
+  const c = f.pivot.position.clone().project(camera);
+  const e = f.pivot.position.clone().add(new THREE.Vector3(EMBLEM_W * 0.5 * f.pivot.scale.x, 0, 0)).project(camera);
+  const r = Math.abs(e.x - c.x) * 0.5 * window.innerWidth;
+  return Math.max(r, 46);
+}
+function pieceScreen(f) {
+  const q = f.pivot.position.clone().project(camera);
+  return { x: (q.x * 0.5 + 0.5) * window.innerWidth, y: (-q.y * 0.5 + 0.5) * window.innerHeight };
+}
+
+const SNAP_R = 0.72;              // world units around a tile's slot that accept a drop
+let held = null, heldId = null;
+function nearCrest(f) {
+  return Math.hypot(f.pivot.position.x - f.cx, f.pivot.position.y - (EMBLEM_Y + f.cy)) < SNAP_R;
+}
+function onDown(x, y) {
+  if (state.phase !== 'playing') return;
+  let best = null, bestScore = 1e9;
+  for (const f of frags) {
+    if (f.state !== 'active') continue;
+    const s = pieceScreen(f);
+    const d = Math.hypot(s.x - x, s.y - y);
+    const r = pieceRadiusPx(f);
+    if (d < r && d / r < bestScore) { bestScore = d / r; best = f; }
+  }
+  if (!best) {
+    // nothing under the finger: take the closest piece if it is near at all
+    let d0 = 1e9;
+    for (const f of frags) {
+      if (f.state !== 'active') continue;
+      const s = pieceScreen(f);
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < d0) { d0 = d; best = f; }
+    }
+    if (best && d0 > 130) best = null;
+  }
+  if (!best) return;
+  held = best;
+  best.state = 'dragging';
+  best.grab = pointerWorld(x, y, best.pivot.position.z).sub(best.pivot.position);
+  setHint('Drop it onto the crest');
+}
+function onMove(x, y) {
+  if (!held) return;
+  held.pivot.position.copy(pointerWorld(x, y, held.pivot.position.z).sub(held.grab));
+}
+function onUp() {
+  if (!held) return;
+  const f = held;
+  held = null;
+  if (nearCrest(f)) { placePiece(f); return; }
+  f.state = 'active';
+  // leave it where the finger let go so the next drag starts from there,
+  // unless it was flung off the screen - then it goes back to the tray
+  const s = pieceScreen(f);
+  if (s.y < -80 || s.y > window.innerHeight + 80 || s.x < -120 || s.x > window.innerWidth + 120) {
+    f.pivot.position.copy(f.home);
+  }
+  setHint('Drag each piece up into the crest');
+}
+
+canvas.addEventListener('pointerdown', e => {
+  initAudio();
+  try { canvas.setPointerCapture(e.pointerId); heldId = e.pointerId; } catch (err) {}
+  e.preventDefault();
+  onDown(e.clientX, e.clientY);
+}, { passive: false });
+canvas.addEventListener('pointermove', e => { onMove(e.clientX, e.clientY); }, { passive: false });
+canvas.addEventListener('pointerup', e => {
+  if (heldId !== null && e.pointerId !== heldId) return;
+  heldId = null;
+  onUp();
+});
+canvas.addEventListener('pointercancel', () => { heldId = null; onUp(); });
+window.addEventListener('blur', () => { heldId = null; onUp(); });
+canvas.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => {
+  if (state.phase !== 'playing') return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); attemptLock(); }
+});
+
+let started = false;
+function beginGame() {
+  if (started) return;
+  started = true;
+  initAudio();
+  ui.start.style.opacity = '0';
+  ui.start.style.pointerEvents = 'none';
+  setTimeout(() => { ui.start.style.display = 'none'; }, 1000);
+  ui.hud.style.opacity = '1';
+  ui.lightWrap.style.opacity = '1';
+  state.phase = 'playing';
+  beginFragment();
+}
+// any tap on the start screen starts it, and a tap made while the shrine was
+// still loading is remembered and honoured the moment it is ready
+window.__beginGame = beginGame;
+ui.start.addEventListener('pointerdown', e => {
+  if (e.target && e.target.closest && e.target.closest('#crestpick')) return;
+  e.preventDefault();
+  beginGame();
+}, { passive: false });
+ui.start.addEventListener('click', e => {
+  if (e.target && e.target.closest && e.target.closest('#crestpick')) return;
+  beginGame();
+});
+window.addEventListener('keydown', e => {
+  if (!started && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); beginGame(); }
+});
+
+// swap the crest: the puzzle, the ghost, the finale halves, the pin face and the
+// certificate all read from the same texture, so one image rebuilds the whole run
+function setCrestFromImage(img) {
+  const S = 640;
+  const ar = Math.max(0.35, Math.min(2.6, img.height / img.width));
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = Math.max(1, Math.round(S * ar));
+  const x = cv.getContext('2d');
+  x.clearRect(0, 0, cv.width, cv.height);
+  x.drawImage(img, 0, 0, cv.width, cv.height);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  crestU.uTex.value = tex;
+  EMBLEM_ASPECT = ar;
+  EMBLEM_H = EMBLEM_W * ar;
+  crestU.uAspect.value = ar;
+  for (const f of frags) f.mesh.scale.y = ar;
+  ghost.scale.y = ar;
+  for (const m of crestBasicMats) { m.map = tex; m.needsUpdate = true; }
+  crestName = 'YOUR OWN CREST';
+  const fc = document.getElementById('finalecrest');
+  if (fc) fc.textContent = 'YOUR CREST';
+  const note = document.getElementById('crestnote');
+  if (note) { note.textContent = 'Your crest is loaded - the shrine is built from it'; note.classList.add('on'); }
+}
+const crestInput = document.getElementById('crestfile');
+if (crestInput) {
+  crestInput.addEventListener('change', () => {
+    const file = crestInput.files && crestInput.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try { setCrestFromImage(img); } catch (err) { console.warn('crest load failed', err); }
+      URL.revokeObjectURL(url);
+      beginGame();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); };
+    img.src = url;
+  });
+}
+
+ui.again.addEventListener('click', () => { location.reload(); });
+
+function gameOver() {
+  if (state.phase === 'over') return;
+  state.phase = 'over';
+  thud();
+  const score = Math.floor(state.stage * 100 + state.survived * 10);
+  ui.score.innerHTML = 'You set ' + state.stage + ' of ' + PIECES + ' pieces and held the dark back for ' +
+    Math.floor(state.survived) + 's.<br>Score ' + score;
+  ui.over.style.display = 'flex';
+}
+
+/* -------------------------------------------------------------------- loop */
+const clock = new THREE.Clock();
+
+function update(dt) {
+  state.elapsed += dt;
+  const t = state.elapsed;
+
+  // the dark advances, the dawn drains
+  if (state.phase === 'playing') {
+    state.survived += dt;
+    const speed = 0.11 + 0.03 * state.stage;
+    state.shadowZ += speed * dt * (state.light <= 0.001 ? 2.4 : 1);
+    state.light = Math.max(0, state.light - 0.012 * dt * (1 + 0.22 * state.stage));
+    if (state.shadowZ > SHADOW_LOSE) { state.shadowZ = SHADOW_LOSE; gameOver(); }
+    {
+      const f = Math.min(1, Math.max(0, (state.shadowZ - SHADOW_LOSE) / (SHADOW_START - SHADOW_LOSE)));
+      shadowMat.uniforms.uEdge.value = 0.08 + 0.52 * f;
+    }
+    const closeness = Math.min(1, Math.max(0, (state.shadowZ - SHADOW_LOSE) / (SHADOW_START - SHADOW_LOSE)));
+    state.flash = Math.max(0, state.flash - dt * 2.0);
+    ui.flash.style.opacity = (state.flash * 0.55).toFixed(3);
+    ambient.intensity = 1.3 * (1 - closeness * 0.72) + state.flash * 1.6;
+    hemi.intensity = 1.25 * (1 - closeness * 0.7);
+    wallLight.intensity = 13 * (1 - closeness * 0.85) + state.flash * 12;
+    fillLight.intensity = 4.5 * (1 - closeness * 0.6) + state.flash * 5;
+    if (relief) relief.material.emissiveIntensity = 0.06 + state.stage * 0.14;
+    ui.lightFill.style.width = (state.light * 100).toFixed(1) + '%';
+    ui.lightFill.style.background = state.light < 0.3 ? 'linear-gradient(90deg,#ff7a3c,#ff4d1a)' : 'linear-gradient(90deg,#ffd9a0,#ffab4d)';
+  }
+  shadowMat.uniforms.uTime.value = t;
+
+  // camera breathing
+  if (state.phase !== 'finale') {
+    if (state.phase === 'playing') state.zoom = Math.min(1, state.zoom + dt * 0.55);
+    const z = state.zoom;
+    const ze = 1 - Math.pow(1 - z, 3);
+    const nearZc = nearZ;
+    camera.position.x = camBase.x + Math.sin(t * 0.31) * 0.075 * (1 - ze) + Math.sin(t * 0.13) * 0.05;
+    camera.position.y = camBase.y + (viewK - 1) * 1.05 + Math.sin(t * 0.23 + 1.1) * 0.045;
+    camera.position.y += ze * (EMBLEM_Y - 0.45 - camera.position.y);
+    camera.position.z = (camBase.z * viewK) * (1 - ze) + nearZc * ze - Math.sin(t * 0.17) * 0.06;
+    camera.lookAt(0, camTarget.y + ze * (EMBLEM_Y - 0.12 - camTarget.y), 0);
+  }
+  if (state.shake > 0) {
+    const k = state.shake * state.shake;
+    camera.position.x += (Math.random() - 0.5) * 0.06 * k;
+    camera.position.y += (Math.random() - 0.5) * 0.06 * k;
+    camera.position.z += (Math.random() - 0.5) * 0.03 * k;
+    state.shake = Math.max(0, state.shake - dt * 2.6);
+  }
+
+  // dust drift
+  const pos = dust.geometry.attributes.position;
+  for (let i = 0; i < DUST; i++) {
+    let y = pos.getY(i) + dt * 0.055 * (0.4 + (i % 7) * 0.09);
+    let x = pos.getX(i) + Math.sin(t * 0.4 + i) * dt * 0.02;
+    if (y > 6.4) y = 0;
+    pos.setY(i, y); pos.setX(i, x);
+  }
+  pos.needsUpdate = true;
+
+  // burst particles
+  if (burstLife > 0) {
+    burstLife -= dt;
+    const bp = burstGeo.attributes.position;
+    for (let i = 0; i < BURST; i++) {
+      burstVel[i * 3 + 1] -= dt * 2.1;
+      bp.setXYZ(i,
+        bp.getX(i) + burstVel[i * 3] * dt,
+        bp.getY(i) + burstVel[i * 3 + 1] * dt,
+        bp.getZ(i) + burstVel[i * 3 + 2] * dt);
+    }
+    bp.needsUpdate = true;
+    burstMat.opacity = Math.max(0, burstLife / 1.15);
+  }
+
+  // fragments
+  for (let i = 0; i < frags.length; i++) {
+    const f = frags[i];
+    if (f.state === 'idle' || f.state === 'locked') {
+      const target = f.state === 'locked' ? 1 : TRAY_SCALE;
+      f.grow += (target - f.grow) * Math.min(1, dt * 9);
+      f.pivot.scale.setScalar(f.grow);
+      continue;
+    }
+    if (f.state === 'active') {
+      f.grow += (TRAY_SCALE - f.grow) * Math.min(1, dt * 9);
+      f.pivot.scale.setScalar(f.grow);
+      f.pivot.position.y = f.home.y + Math.sin(t * 1.3 + i * 1.7) * 0.022;
+    }
+    if (f.state === 'dragging') {
+      f.grow += (1.06 - f.grow) * Math.min(1, dt * 12);
+      f.pivot.scale.setScalar(f.grow);
+      const near = nearCrest(f);
+      f.mesh.material.uniforms.uGlow.value = near ? 0.85 : 0.22 + Math.sin(t * 6) * 0.08;
+      if (near !== state.aligned) {
+        state.aligned = near;
+        setHint(near ? 'Let go to set it' : 'Drop it onto the crest', near);
+      }
+    }
+  }
+  // the ghost dims as the crest fills in
+  if (ghost.visible) {
+    const u = ghost.material.uniforms;
+    u.uAlpha.value = 0.06 + 0.16 * (1 - state.stage / PIECES);
+    u.uGlow.value = state.aligned ? 0.3 + Math.sin(t * 7) * 0.15 : 0;
+  }
+
+  // finale
+  if (state.pending > 0) {
+    state.pending -= dt;
+    if (state.pending <= 0) {
+      state.pending = 0;
+      startFinale();
+    }
+  }
+
+  if (state.phase === 'finale' && state.scarab) {
+    state.finaleT += dt;
+    const T = state.finaleT;
+    const u = state.scarab.userData;
+
+    // the three wedges fuse into the whole emblem
+    const fuse = Math.min(1, T / 0.7);
+    for (const f of frags) {
+      const m = f.pivot.children[0];
+      if (m && m.material && m.material.uniforms && m.material.uniforms.uAlpha) {
+        m.material.uniforms.uAlpha.value = 1 - fuse;
+      }
+    }
+
+    // the emblem breaks open along its centre seam: each half hinges back from the middle
+    const open = Math.min(1, Math.max(0, (T - 0.45) / 0.95));
+    const oe = 1 - Math.pow(1 - open, 3);
+    u.leftPivot.rotation.y = -oe * 0.95;
+    u.rightPivot.rotation.y = oe * 0.95;
+    u.leftPivot.position.set(-oe * 0.55, 0, -oe * 0.06);
+    u.rightPivot.position.set(oe * 0.55, 0, -oe * 0.06);
+    u.seamMat.opacity = Math.max(0, 1 - Math.abs(open - 0.2) / 0.22) * 0.3;
+    u.seam.scale.x = 1 + open * 3.5;
+
+    // the prize comes forward: a framed certificate and a pin
+    const pk = Math.min(1, Math.max(0, (T - 1.15) / 1.5));
+    const pe = 1 - Math.pow(1 - pk, 3);
+    const showCert = T > 0.42 ? 1 : 0;
+    u.certMat.opacity = showCert;
+    u.frameMat.opacity = showCert;
+    const pinK = Math.min(1, Math.max(0, (T - 1.9) / 0.5));
+    u.pinFaceMat.opacity = pinK;
+    u.pinMat.opacity = pinK;
+    u.certLight.intensity = 0.4 + pe * 0.9;
+    u.cert.position.set(0, -0.2 + pe * 0.22, -0.66 + pe * 0.78);
+    u.frame.position.set(0, -0.2 + pe * 0.22, -0.678 + pe * 0.78);
+    u.pin.position.set(0.86 - pe * 0.14, -0.42 + pe * 0.06, -0.2 + pe * 0.62);
+    u.pin.rotation.z = (1 - pe) * -0.6;
+
+    relicLight.intensity = 1.5 + pk * 5;
+    relicLight.position.set(0, EMBLEM_Y + 1.0, -1.3);
+    dawnLight.intensity = Math.min(1, T / 1.5) * 15;
+    ambient.intensity = 0.5 + pk * 0.7;
+    hemi.intensity = 0.5 + pk * 0.45;
+    relief.material.emissive.setHex(0xffc074);
+    relief.material.emissiveIntensity = pk * 0.4;
+
+    const zNear = nearZ;
+    camera.position.z = zNear + pk * 1.45;
+    camera.position.y = EMBLEM_Y - 0.42 + pk * 0.3;
+    camera.position.x = camBase.x + Math.sin(T * 0.5) * 0.03;
+    camera.lookAt(0, EMBLEM_Y - 0.12, 0);
+
+    if (T > 3.2) {
+      const cardK = Math.min(1, (T - 3.2) / 1.3);
+      ui.finale.style.opacity = String(cardK);
+      ui.finale.querySelector('.line').style.width = (cardK * 190) + 'px';
+      if (!state.cardShown) { state.cardShown = true; chime(520, 3.2, 0.1); }
+      if (T > 9) state.phase = 'done';
+    }
+  }
+}
+
+function render() { renderer.render(scene, camera); }
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // a phone held upright needs the camera further back to frame the shrine
+  viewK = camera.aspect < 0.85 ? 1.22 : camera.aspect < 1.2 ? 1.10 : 1;
+  const wantW = 1.62 / CREST_FRAC;
+  nearZ = wantW / (2 * Math.tan((camera.fov * Math.PI / 180) / 2) * camera.aspect) + 0.12;
+  if (typeof layoutTray === 'function' && frags && frags.length && state.phase === 'playing') layoutTray();
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+ui.loading.remove();
+
+function autoAdvance(dt) {
+  autoT += dt;
+  const plan = [3.2, 6.4, 9.6, 12.8, 16.0];
+  while (state.stage < PIECES && autoT >= plan[state.stage]) {
+    const f = nextPiece();
+    if (!f) break;
+    f.pivot.position.set(0, EMBLEM_Y - 0.25, 0.06);
+    placePiece(f);
+  }
+  update(dt);
+  return { t: autoT, phase: state.phase, index: state.index };
+}
+
+
+if (new URLSearchParams(location.search).has('debug')) {
+  window.__dbg = { frags, camera, THREE, EMBLEM_Y, state, placePiece, beginFragment, ui, sockets,
+    screenOf(v){ const p = v.clone().project(camera); return { x: (p.x*.5+.5)*innerWidth, y: (-p.y*.5+.5)*innerHeight }; },
+    pieceScreens(){ return frags.map((f,i)=>({ i, state: f.state, visible: f.pivot.visible, pos: f.pivot.position.toArray(), s: this.screenOf(f.pivot.position) })); },
+    emblemScreen(){ return this.screenOf(new THREE.Vector3(0, EMBLEM_Y, 0)); }
+  };
+}
+
+if (CAPTURE) {
+  // deterministic frame stepping for the demo recording
+  window.__demo = {
+    start() {
+      ui.start.style.display = 'none';
+      ui.hud.style.opacity = '1';
+      ui.lightWrap.style.opacity = '1';
+      state.phase = 'playing';
+      beginFragment();
+    },
+    step(ms) { update(ms / 1000); render(); },
+    ff(ms) { let l = ms; while (l > 0) { const s = Math.min(40, l); update(s / 1000); l -= s; } },
+    rotate(delta) { rotateActive(delta); },
+    lock() { attemptLock(); },
+    aligned() { const f = activeFrag(); return f ? isAligned(f) : false; },
+    activeAngle() { return 0; },
+    targetAngle() { return 0; },
+    phase() { return state.phase; },
+    dbg() { return { ft: state.finaleT, sc: !!state.scarab, pend: state.pending, autoT, stage: state.stage }; },
+    autoStep(msPerFrame) {
+      const r = autoAdvance(msPerFrame / 1000);
+      render();
+      return r;
+    },
+    ffAuto(ms) { let l = ms; while (l > 0) { const s = Math.min(100, l); autoAdvance(s / 1000); l -= s; } },
+    setPhase(p) { state.phase = p; },
+    finale() {
+      for (const f of frags) { f.pivot.visible = false; }
+      state.index = frags.length - 1;
+      ui.count.textContent = '3 / 3';
+      ui.pips.forEach(p => p.classList.add('on'));
+      startFinale();
+    },
+    ready: true
+  };
+  renderer.render(scene, camera);
+} else {
+  loop();
+}
+</script>
+</body>
+</html>
