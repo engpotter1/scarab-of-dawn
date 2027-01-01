@@ -529,7 +529,7 @@ loadModel('./assets/column.glb', (obj) => {
   }
 });
 loadModel('./assets/hapy.glb', (obj) => {
-  const stoneH = new THREE.MeshStandardMaterial({ color: 0x8d7752, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide });
+  const stoneH = new THREE.MeshStandardMaterial({ color: 0x5d4c34, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
   obj.traverse((o) => { if (o.isMesh) {
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     o.material = stoneH;
