@@ -251,7 +251,7 @@ function tick(){
   // portrait is a hero close-up: gate, scarab and explorer large, outer props out of frame
   const fit = aspect < 1 ? 1.25 : 1;
   target.y = aspect < 1 ? 1.0 : 1.35;
-  target.x = 0;
+  target.x = aspect < 1 ? 0.7 : 0;
   const r = orbit.radius * fit;
   const h = orbit.height * (0.72 + 0.28*fit) + bob;
   camera.position.set(Math.sin(orbit.angle) * r, h, Math.cos(orbit.angle) * r);
